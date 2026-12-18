@@ -69,7 +69,7 @@ Next.js 16.5 轉送 rewrites 時會把請求內容讀進記憶體，超過 10 MB
 6. 學習時間用實際經過的時間計算（`selfReportSessionTime`），因為很多課程不回報 `session_time`。每次回存都帶累計的 `total_time`。
 7. 課程自己呼叫 `Terminate` / `LMSFinish`（例如按課程裡的「Exit」）後，這次連線就結束了，再操作也不會存。播放頁會收起課程，顯示「這次學習已結束」與目前的狀態，並提供「下一個單元」「重新開啟」「回課程列表」。重新開啟會接著上次的進度。
 
-完成的判斷跟 POC 一樣：1.2 是 `lesson_status` 為 completed 或 passed；2004 是 `completion_status` 為 completed，而且 `success_status` 不是 failed。第一次達到時寫入 `completed_at`，之後不會被清掉。
+完成的判斷：1.2 是 `lesson_status` 為 completed 或 passed；2004 是 `completion_status` 為 completed，而且 `success_status` 不是 failed。第一次達到時寫入 `completed_at`，之後不會被清掉。
 
 ### 上傳時的檢查
 
@@ -119,7 +119,7 @@ manifest 解析是自己寫的（`ManifestParser.java`，用 JDK 內建 XML 解�
 
 只用自製套件和 Rustici 的範例課程驗證過，還沒拿 Articulate Storyline、iSpring、Captivate 等工具產生的真實課程試。
 
-Rustici 的課程在接續播放時會用 `confirm()` 問要不要回到上次的位置。內建瀏覽器不顯示對話框，一律回答「否」，所以這部分是看資料庫確認 `lesson_location` 有存下來，畫面上的接續沒有實際點過。
+Rustici 的課程在接續播放時會用 `confirm()` 問要不要回到上次的位置。測試用的自動化瀏覽器不顯示對話框，一律回答「否」，所以這部分是看資料庫確認 `lesson_location` 有存下來，畫面上的接續沒有實際點過。
 
 ## 還沒做 / 限制
 
@@ -127,7 +127,7 @@ Rustici 的課程在接續播放時會用 `confirm()` 問要不要回到上次�
 - **2004 的 sequencing**：不處理 sequencing 規則與 `adl.nav.request`（課程要求「下一個單元」）。單元列表照 manifest 的順序排，由學員自己點。
 - **學習次數**：每人每個單元只有一筆學習紀錄，重開會接著上次的進度，沒有「重新學習」。
 - **上傳是同步處理**：大套件要等後端解壓、放進 MinIO 才回應。轉送上傳的 fetch 預設 5 分鐘逾時；更大的套件要改成背景處理。
-- **課程與網站同網域**：課程裡的 JavaScript 可以用目前學員的身分呼叫網站的 API，所以只能上傳可信任的課程。要隔離的話，參考 `learning-scorm-spike/boot-poc` 的獨立子網域與播放 cookie 做法。
+- **課程與網站同網域**：課程裡的 JavaScript 可以用目前學員的身分呼叫網站的 API，所以只能上傳可信任的課程。要隔離的話，可以把播放頁（scorm-again 與課程 iframe）整個搬到另一個子網域，那個子網域只接受單次學習用的短效播放憑證，不帶網站的登入 cookie，課程就拿不到學員在網站上的身分。
 - **正式環境要改的設定**：
   - `S3_CREATE_BUCKET=false`，bucket 由 DevOps 建；用專用的 MinIO access key，不要用 root。
   - ingress 的上傳大小上限要配合 `UPLOAD_MAX_SIZE`（預設 2 GB）。
