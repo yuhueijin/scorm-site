@@ -10,8 +10,17 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriUtils;
 
+import com.example.scormsite.config.OpenApiConfig;
 import com.example.scormsite.web.ApiException;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import software.amazon.awssdk.core.ResponseInputStream;
@@ -42,8 +51,29 @@ class ContentController {
         this.bucket = storage.bucket();
     }
 
+    @Tag(name = OpenApiConfig.TAG_CONTENT)
+    @Operation(summary = "課程檔案", description = """
+            `{packageId}` 後面接套件裡的路徑（相對於套件根目錄，中文與空白要 URL 編碼），\
+            例如 `/scorm-content/6/shared/launchpage.html`。從 MinIO 串流回去。
+
+            這個路徑要跟播放頁同網域，課程才找得到上層視窗的 SCORM API。\
+            支援單一 Range（影片、音檔可以拖拉進度），回應帶 ETag、Last-Modified，瀏覽器快取 1 小時。
+
+            Swagger UI 的 Try it out 沒辦法填 `**` 的部分，請直接在瀏覽器開網址。""")
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.RANGE, description = "只取一段，例如 `bytes=0-1023`",
+            schema = @Schema(type = "string"))
+    @ApiResponse(responseCode = "200", description = "整個檔案", content = @Content(mediaType = "*/*",
+            schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "206", description = "Range 指定的那一段", content = @Content(mediaType = "*/*",
+            schema = @Schema(type = "string", format = "binary")),
+            headers = @Header(name = HttpHeaders.CONTENT_RANGE, description = "例如 `bytes 0-1023/52341`"))
+    @ApiResponse(responseCode = "400", description = "路徑不合法（`..`、絕對路徑等）")
+    @ApiResponse(responseCode = "404", description = "找不到課程或檔案")
+    @ApiResponse(responseCode = "416", description = "Range 超出檔案大小；沒有內容，`Content-Range` 是 `bytes */檔案大小`",
+            content = @Content)
     @GetMapping("/scorm-content/{packageId}/**")
-    void content(@PathVariable long packageId, HttpServletRequest req, HttpServletResponse res) throws IOException {
+    void content(@Parameter(description = "課程 id") @PathVariable long packageId, HttpServletRequest req,
+            HttpServletResponse res) throws IOException {
         String prefix = "/scorm-content/" + packageId + "/";
         String uri = req.getRequestURI();
         if (!uri.startsWith(prefix)) {

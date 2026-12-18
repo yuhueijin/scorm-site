@@ -24,6 +24,19 @@ spring:
     virtual:
       enabled: true
 
+# API 文件：/v3/api-docs（OpenAPI JSON）與 /swagger-ui.html（Swagger UI）。不想公開就設 API_DOCS_ENABLED=false
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+  paths-to-match: /api/**, /scorm-content/**
+  default-produces-media-type: application/json
+  # multipart 的 API，@RequestParam 的欄位列在表單裡（不是 query）
+  default-support-form-data: true
+  # 錯誤回應照各 API 上寫的列，不從 @RestControllerAdvice 自動加
+  override-with-generic-response: false
+
 management:
   endpoints:
     web:

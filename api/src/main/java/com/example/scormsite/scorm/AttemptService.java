@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 
 import com.example.scormsite.web.ApiException;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -21,8 +23,26 @@ public class AttemptService {
     private static final Logger log = LoggerFactory.getLogger(AttemptService.class);
 
     /** 播放頁需要的資料。launchUrl 是同網域的相對網址；commitSeq 是已存的最大序號，播放頁從這裡往上編。 */
-    public record Launch(long attemptId, long packageId, long scoId, String version, String launchUrl,
-            long commitSeq, ObjectNode cmi) {
+    @Schema(description = "開始學習時，播放頁需要的資料")
+    public record Launch(
+            @Schema(description = "學習紀錄 id，進度回存用") long attemptId,
+            long packageId,
+            long scoId,
+            @Schema(description = "SCORM 版本", allowableValues = {"1.2", "2004"}) String version,
+            @Schema(description = "課程進入頁（同網域的相對網址），放進 iframe 開啟", example = "/scorm-content/6/shared/launchpage.html")
+            String launchUrl,
+            @Schema(description = "已存的最大回存序號；播放頁從這裡往上編") long commitSeq,
+            @Schema(implementation = Map.class, description = "初始 cmi：上次存的資料，加上 LMS 提供的學員、entry、credit、mode 等欄位")
+            ObjectNode cmi) {
+    }
+
+    /** 進度回存的結果；scorm-again 只看 result / errorCode。 */
+    @Schema(description = "進度回存的結果")
+    public record CommitResult(
+            @Schema(description = "一律是 true（序號較舊而略過也算成功）") boolean result,
+            @Schema(description = "SCORM 錯誤碼，0 表示沒有錯誤") int errorCode) {
+
+        static final CommitResult OK = new CommitResult(true, 0);
     }
 
     record ScoRow(long id, long packageId, String version, String launchHref, String masteryScore,
@@ -104,7 +124,7 @@ public class AttemptService {
      * 回存進度：body 是 {seq, kind, cmi}，整包覆蓋 cmi；序號比已存的大才套用
      * （同步 XHR 與關頁時的 sendBeacon 到達順序不保證）。
      */
-    public Map<String, Object> commit(long attemptId, String learner, byte[] body) {
+    public CommitResult commit(long attemptId, String learner, byte[] body) {
         JsonNode root;
         try {
             root = json.readTree(body);
@@ -141,7 +161,7 @@ public class AttemptService {
         }
         log.debug("attempt {} 回存 seq={} kind={} {}", a.id(), seq, kind, n == 1 ? "已套用" : "比已存的舊，略過");
         // scorm-again 只看 result / errorCode；舊的回存略過也算成功，課程不用知道
-        return Map.of("result", true, "errorCode", 0);
+        return CommitResult.OK;
     }
 
     record Status(String completion, String success, BigDecimal scoreRaw, BigDecimal scoreScaled, String totalTime,

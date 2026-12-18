@@ -5,7 +5,7 @@
 | 層 | 技術 |
 | --- | --- |
 | 前端 | Next.js 16.5（App Router）、React 19、[scorm-again](https://github.com/jcputney/scorm-again) 3.7.1（MIT，瀏覽器端的 SCORM API） |
-| 後端 | Java 21、Spring Boot 4.2、JdbcClient、AWS SDK v2（連 MinIO） |
+| 後端 | Java 21、Spring Boot 4.2、JdbcClient、AWS SDK v2（連 MinIO）、springdoc-openapi 3.3（API 文件） |
 | 資料 | MariaDB 12.3（課程、單元、學習紀錄）、MinIO（課程檔案） |
 
 ## 啟動
@@ -23,6 +23,7 @@ docker compose up -d --build
 | http://localhost:9101 | MinIO 管理介面（帳密在 `.env`） |
 | 127.0.0.1:3309 | MariaDB（`scorm_app`，只有 DML 權限） |
 | http://localhost:8081 | 後端（只給除錯用，瀏覽器平常不直接連） |
+| http://localhost:8081/swagger-ui.html | API 文件（Swagger UI，可以直接 Try it out） |
 
 測試用的套件：
 
@@ -94,6 +95,8 @@ manifest 解析是自己寫的（`ManifestParser.java`，用 JDK 內建 XML 解�
 | `POST /api/attempts/{attemptId}/commit` | 進度回存，body 是 `{seq, kind, cmi}` |
 | `GET /scorm-content/{packageId}/{路徑}` | 課程檔案，從 MinIO 串流，支援 Range |
 
+完整的說明（參數、回傳格式、錯誤）在 Swagger UI：http://localhost:8081/swagger-ui.html 。文件由 springdoc 從程式產生，OpenAPI 3.1 的 JSON 在 `/v3/api-docs`，可以拿來產生前端的型別。
+
 錯誤一律是 ProblemDetail（RFC 9457），`detail` 是中文說明。寫入請求的 `Sec-Fetch-Site` 不是 `same-origin` 時回 403，擋掉別的網站偽造的請求。
 
 ## 資料庫
@@ -131,4 +134,5 @@ Rustici 的課程在接續播放時會用 `confirm()` 問要不要回到上次�
 - **正式環境要改的設定**：
   - `S3_CREATE_BUCKET=false`，bucket 由 DevOps 建；用專用的 MinIO access key，不要用 root。
   - ingress 的上傳大小上限要配合 `UPLOAD_MAX_SIZE`（預設 2 GB）。
+  - API 文件不想對外公開的話，設 `API_DOCS_ENABLED=false`，`/swagger-ui.html` 與 `/v3/api-docs` 就會關掉。
   - MinIO 映像檔：官方已不在 Docker Hub 提供，本機用 `bitnamilegacy/minio`，正式環境接公司的 MinIO。

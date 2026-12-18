@@ -19,6 +19,7 @@
   <properties>
     <java.version>21</java.version>
     <awssdk.version>2.61.1</awssdk.version>
+    <springdoc.version>3.3.0</springdoc.version>
   </properties>
 
   <dependencyManagement>
@@ -61,6 +62,13 @@
           <artifactId>netty-nio-client</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+
+    <!-- OpenAPI 文件與 Swagger UI（從程式產生）；3.3.0 是對 Spring Boot 4.2.0 建置的 -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>${springdoc.version}</version>
     </dependency>
 
     <dependency>
