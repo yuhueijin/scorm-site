@@ -46,8 +46,10 @@ public class OpenApiConfig {
                                 - **學員身分**：還沒接登入，暫時用 cookie `learner` 指定（英數字與 `._@-`，最多 64 字），沒帶就是 `demo`。
                                 - **錯誤**：一律回 ProblemDetail（RFC 9457，`application/problem+json`），`detail` 是中文說明。
                                 - **跨站請求**：POST、DELETE 的 `Sec-Fetch-Site` 不是 `same-origin` 或 `none` 時回 403。在這個頁面按 Try it out 是同網域，可以直接用。
-                                - **播放流程**：`GET /api/scos/{scoId}/attempt` 取得初始 cmi → 課程放進 iframe 開 `launchUrl` → \
-                                課程的進度由 `POST /api/attempts/{attemptId}/commit` 回存。
+                                - **播放流程**：`GET /api/scos/{scoId}/attempt` 取得初始 cmi → \
+                                `POST /api/attempts/{attemptId}/play-token` 取得播放憑證（Next.js 設成 cookie）→ \
+                                課程放進 iframe 開 `launchUrl` → 課程的進度由 `POST /api/attempts/{attemptId}/commit` 回存。
+                                - **課程檔案**：`/scorm-content/…` 每次都要帶這門課的播放憑證，只有網址讀不到。
                                 """))
                 .tags(List.of(
                         new Tag().name(TAG_PACKAGES).description("上傳、列出、刪除 SCORM 套件"),

@@ -57,6 +57,10 @@ app:
     max-uncompressed-bytes: 4294967296   # 解壓後 4 GB；防 zip bomb
     parallel-puts: 8                     # 同時往 MinIO 放幾個檔案
   max-commit-bytes: 1048576              # 單次進度回存的上限（1 MB）
+  play:
+    # 播放憑證（讀課程檔案用）的 HMAC 金鑰，至少 32 個字元；多台後端要用同一把
+    token-secret: ${PLAY_TOKEN_SECRET}
+    token-ttl: 30m                       # 播放頁每 5 分鐘更新一次
 
 logging:
   level:

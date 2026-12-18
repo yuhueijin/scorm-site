@@ -1,6 +1,7 @@
 package com.example.scormsite.scorm;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -45,6 +46,15 @@ public class AttemptService {
         static final CommitResult OK = new CommitResult(true, 0);
     }
 
+    /** 播放憑證；Next.js 把 token 設成 contentPath 底下的 HttpOnly cookie，不交給瀏覽器的 JavaScript。 */
+    @Schema(description = "播放憑證（讀課程檔案用）")
+    public record PlayToken(
+            @Schema(description = "憑證；放在 cookie `" + PlayTokens.COOKIE + "`，只在 contentPath 底下送出") String token,
+            long packageId,
+            @Schema(description = "cookie 的 Path：這門課的檔案路徑", example = "/scorm-content/6/") String contentPath,
+            @Schema(description = "到期時間；播放中要在這之前更新") Instant expiresAt) {
+    }
+
     record ScoRow(long id, long packageId, String version, String launchHref, String masteryScore,
             String launchData, String maxTimeAllowed, String timeLimitAction, String completionThreshold) {
     }
@@ -54,10 +64,12 @@ public class AttemptService {
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
+    private final PlayTokens playTokens;
 
-    public AttemptService(JdbcClient jdbc, ObjectMapper json) {
+    public AttemptService(JdbcClient jdbc, ObjectMapper json, PlayTokens playTokens) {
         this.jdbc = jdbc;
         this.json = json;
+        this.playTokens = playTokens;
     }
 
     public Launch open(long scoId, String learner) {
@@ -81,6 +93,30 @@ public class AttemptService {
         return new Launch(a.id(), sco.packageId(), sco.id(), sco.version(),
                 "/scorm-content/" + sco.packageId() + "/" + sco.launchHref(), a.commitSeq(),
                 initialCmi(a, sco, learner));
+    }
+
+    /**
+     * 簽發播放憑證：學習紀錄必須是目前學員的。
+     * 之後要加「這個人能不能上這門課」（課程對象、在職狀態）的檢查，就加在這裡；播放頁每 5 分鐘更新一次，
+     * 權限被拿掉後最慢 30 分鐘（憑證的有效時間）就讀不到課程檔案。
+     */
+    public PlayToken playToken(long attemptId, String learner) {
+        record Row(String learnerId, long packageId) {
+        }
+        Row row = jdbc.sql("""
+                SELECT a.learner_id, s.package_id
+                FROM scorm_attempt a JOIN scorm_sco s ON s.id = a.sco_id JOIN scorm_package p ON p.id = s.package_id
+                WHERE a.id = ? AND p.status = 'READY'""")
+                .param(attemptId)
+                .query((rs, i) -> new Row(rs.getString(1), rs.getLong(2)))
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("找不到這筆學習紀錄"));
+        if (!row.learnerId().equals(learner)) {
+            throw ApiException.forbidden("這筆學習紀錄不是目前學員的");
+        }
+        PlayTokens.Issued issued = playTokens.issue(learner, row.packageId(), attemptId);
+        return new PlayToken(issued.token(), row.packageId(), "/scorm-content/" + row.packageId() + "/",
+                issued.expiresAt());
     }
 
     /**

@@ -52,6 +52,7 @@ services:
       S3_ACCESS_KEY: ${MINIO_ROOT_USER}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       S3_BUCKET: scorm
+      PLAY_TOKEN_SECRET: ${PLAY_TOKEN_SECRET:?在 .env 設定}
     ports: ["127.0.0.1:8081:8080"]
     depends_on:
       db: { condition: service_healthy }

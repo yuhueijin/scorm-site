@@ -2,6 +2,8 @@
 
 上傳 SCORM 1.2 / 2004 的 zip，解開後存進 MinIO，在網頁上播放，學習進度存在 MariaDB。
 
+接手開發請先看 [docs/architecture.html](docs/architecture.html)：架構圖、資料流、使用的套件與注意事項（用瀏覽器開）。
+
 | 層 | 技術 |
 | --- | --- |
 | 前端 | Next.js 16.5（App Router）、React 19、[scorm-again](https://github.com/jcputney/scorm-again) 3.7.1（MIT，瀏覽器端的 SCORM API） |
@@ -13,7 +15,7 @@
 只需要 Docker。
 
 ```bash
-cp .env.example .env        # 改成自己的密碼
+cp .env.example .env        # 改成自己的密碼；PLAY_TOKEN_SECRET 用 openssl rand -base64 48 產生
 docker compose up -d --build
 ```
 
@@ -44,9 +46,10 @@ scripts/mvn.sh test
 
 ```
 瀏覽器 ──► Next.js :3000 ─┬─ 頁面（Server Component 在伺服器端呼叫後端）
-                          ├─ POST /api/packages      → app/api/packages/route.ts 串流轉給後端（上傳）
-                          ├─ /api/*                  → rewrites 轉給後端（刪除、開始學習、進度回存）
-                          └─ /scorm-content/*        → rewrites 轉給後端（課程檔案）
+                          ├─ /api/packages                     → app/api/packages/route.ts 轉給後端（列表、串流上傳）
+                          ├─ POST /api/attempts/{id}/play-token → route handler：取得播放憑證，設成 cookie
+                          ├─ 刪除、開始學習、進度回存          → rewrites 轉給後端（只轉這三支）
+                          └─ /scorm-content/*                  → rewrites 轉給後端（課程檔案，要帶播放憑證）
                                      │
                           Spring Boot :8080 ──► MariaDB（課程、單元、學習紀錄）
                                      └────────► MinIO（packages/{id}/content/…、packages/{id}/source.zip）
@@ -60,15 +63,33 @@ SCORM 課程是在 iframe 裡跑的網頁，它會往上層視窗找 `window.API
 
 Next.js 16.5 轉送 rewrites 時會把請求內容讀進記憶體，超過 10 MB 就截斷（log 會出現 `Request body exceeded 10MB`），後端等不到剩下的資料就逾時。所以上傳另外寫了 `app/api/packages/route.ts`，把瀏覽器送來的串流直接轉給後端。實測 80 MB 的套件經過 Next.js 上傳約 3 秒。接 Keycloak 之後，access token 也是在這裡加。
 
+rewrites 只轉列在 `next.config.ts` 裡的幾支 API（白名單），其他後端 API 瀏覽器碰不到。
+
+### 課程檔案的存取控制
+
+只知道網址，讀不到課程檔案。每次讀 `/scorm-content/{課程 id}/…` 都要帶這門課的播放憑證：
+
+1. 播放頁開始學習後，呼叫 `POST /api/attempts/{id}/play-token`。這個路徑由 Next.js 的 route handler 處理（`app/api/attempts/[attemptId]/play-token/route.ts`），它轉呼叫後端。
+2. 後端確認這筆學習紀錄是目前學員的，簽發 30 分鐘有效的憑證：HMAC-SHA256，內容是學員、課程、學習紀錄與到期時間（`PlayTokens.java`）。不存資料庫，多台後端只要用同一把金鑰（`PLAY_TOKEN_SECRET`）。
+3. route handler 把憑證設成 cookie `scorm_play`：`HttpOnly`、`SameSite=Strict`、Path 只限 `/scorm-content/{課程 id}/`，https 時加 `Secure`。憑證不交給瀏覽器的 JavaScript，課程裡的程式也讀不到。
+4. 後端每次讀課程檔案都驗證：簽章、到期時間、是不是這門課。不通過就回 403；先檢查權限再檢查課程存不存在，沒權限的人也查不出課程在不在。
+5. 播放頁每 5 分鐘更新一次憑證。分頁回到前景時，超過 5 分鐘沒更新就馬上更新。
+6. 課程檔案的回應是 `Cache-Control: private, no-cache`：瀏覽器可以存，但每次用之前都要先問後端（帶 `If-None-Match`，檔案沒變回 304，不重傳）。所以快取的檔案也會經過權限檢查。
+
+播放憑證的 API 不能經過 rewrites 直接轉給後端，否則憑證會出現在回應裡。`next.config.ts` 的 rewrites 用白名單，就是為了這個。正式環境的 ingress 也只能把 `/scorm-content/` 直接導到後端，`/api/` 要經過 Next.js。
+
+之後要加「這個人能不能上這門課」（課程對象、在職狀態），加在後端簽發憑證的地方（`AttemptService.playToken`）。權限被拿掉後，最慢 30 分鐘（憑證的有效時間）就讀不到課程檔案。
+
 ### 播放與進度回存
 
 1. 播放頁向後端取得這個單元的學習紀錄（`GET /api/scos/{id}/attempt`），回傳上次存的 cmi，以及 LMS 要提供給課程的資料：學員代號、`entry`（第一次是 `ab-initio`，上次 `exit=suspend` 就是 `resume`）、manifest 的及格分數等。
-2. 建立 scorm-again、載入 cmi，掛到 `window.API` 或 `window.API_1484_11`，再把課程放進 iframe。
-3. 課程呼叫 `Commit` 時，scorm-again 用同步 XHR 把整包 cmi 送到 `POST /api/attempts/{id}/commit`。課程設值後 15 秒沒再變動也會自動回存。課程呼叫 `Terminate` / `LMSFinish` 時改用 `sendBeacon`。
-4. 每次回存都帶遞增的 `seq`，後端只套用比已存的大的那筆。關頁時同步 XHR 與 `sendBeacon` 的到達順序不一定，舊的不會蓋掉新的。
-5. 課程沒呼叫 `Terminate` 就被關掉（關分頁、切單元、回列表）時，播放頁在 `pagehide` 用 `sendBeacon` 補送一次。
-6. 學習時間用實際經過的時間計算（`selfReportSessionTime`），因為很多課程不回報 `session_time`。每次回存都帶累計的 `total_time`。
-7. 課程自己呼叫 `Terminate` / `LMSFinish`（例如按課程裡的「Exit」）後，這次連線就結束了，再操作也不會存。播放頁會收起課程，顯示「這次學習已結束」與目前的狀態，並提供「下一個單元」「重新開啟」「回課程列表」。重新開啟會接著上次的進度。
+2. 取得播放憑證（見上一節），之後每 5 分鐘更新一次。
+3. 建立 scorm-again、載入 cmi，掛到 `window.API` 或 `window.API_1484_11`，再把課程放進 iframe。
+4. 課程呼叫 `Commit` 時，scorm-again 用同步 XHR 把整包 cmi 送到 `POST /api/attempts/{id}/commit`。課程設值後 15 秒沒再變動也會自動回存。課程呼叫 `Terminate` / `LMSFinish` 時改用 `sendBeacon`。
+5. 每次回存都帶遞增的 `seq`，後端只套用比已存的大的那筆。關頁時同步 XHR 與 `sendBeacon` 的到達順序不一定，舊的不會蓋掉新的。
+6. 課程沒呼叫 `Terminate` 就被關掉（關分頁、切單元、回列表）時，播放頁在 `pagehide` 用 `sendBeacon` 補送一次。
+7. 學習時間用實際經過的時間計算（`selfReportSessionTime`），因為很多課程不回報 `session_time`。每次回存都帶累計的 `total_time`。
+8. 課程自己呼叫 `Terminate` / `LMSFinish`（例如按課程裡的「Exit」）後，這次連線就結束了，再操作也不會存。播放頁會收起課程，顯示「這次學習已結束」與目前的狀態，並提供「下一個單元」「重新開啟」「回課程列表」。重新開啟會接著上次的進度。
 
 完成的判斷：1.2 是 `lesson_status` 為 completed 或 passed；2004 是 `completion_status` 為 completed，而且 `success_status` 不是 failed。第一次達到時寫入 `completed_at`，之後不會被清掉。
 
@@ -92,8 +113,9 @@ manifest 解析是自己寫的（`ManifestParser.java`，用 JDK 內建 XML 解�
 | `GET /api/packages/{id}` | 課程內容與每個單元的進度 |
 | `DELETE /api/packages/{id}` | 刪除課程，連同 MinIO 檔案與學習紀錄 |
 | `GET /api/scos/{scoId}/attempt` | 開始學習：取得學習紀錄與初始 cmi |
+| `POST /api/attempts/{attemptId}/play-token` | 取得播放憑證（Next.js 設成 cookie，不交給瀏覽器） |
 | `POST /api/attempts/{attemptId}/commit` | 進度回存，body 是 `{seq, kind, cmi}` |
-| `GET /scorm-content/{packageId}/{路徑}` | 課程檔案，從 MinIO 串流，支援 Range |
+| `GET /scorm-content/{packageId}/{路徑}` | 課程檔案，要帶播放憑證；從 MinIO 串流，支援 Range 與 304 |
 
 完整的說明（參數、回傳格式、錯誤）在 Swagger UI：http://localhost:8081/swagger-ui.html 。文件由 springdoc 從程式產生，OpenAPI 3.1 的 JSON 在 `/v3/api-docs`，可以拿來產生前端的型別。
 
@@ -126,7 +148,7 @@ Rustici 的課程在接續播放時會用 `confirm()` 問要不要回到上次�
 
 ## 還沒做 / 限制
 
-- **登入**：還沒接 Keycloak，先用右上角的「學員」欄位切換身分（cookie `learner`）。要換掉的地方只有後端 `web/Learner.java` 和前端 `lib/api.ts`、`app/api/packages/route.ts`。目前任何人都能上傳、刪除課程。
+- **登入**：還沒接 Keycloak，先用右上角的「學員」欄位切換身分（cookie `learner`）。要換掉的地方只有後端 `web/Learner.java` 和前端 `lib/api.ts`、`app/api/packages/route.ts`、`app/api/attempts/[attemptId]/play-token/route.ts`。目前任何人都能上傳、刪除課程。課程檔案的存取控制要接上登入才完整：現在任何人改了 `learner` cookie 就能取得播放憑證。
 - **2004 的 sequencing**：不處理 sequencing 規則與 `adl.nav.request`（課程要求「下一個單元」）。單元列表照 manifest 的順序排，由學員自己點。
 - **學習次數**：每人每個單元只有一筆學習紀錄，重開會接著上次的進度，沒有「重新學習」。
 - **上傳是同步處理**：大套件要等後端解壓、放進 MinIO 才回應。轉送上傳的 fetch 預設 5 分鐘逾時；更大的套件要改成背景處理。
@@ -134,5 +156,7 @@ Rustici 的課程在接續播放時會用 `confirm()` 問要不要回到上次�
 - **正式環境要改的設定**：
   - `S3_CREATE_BUCKET=false`，bucket 由 DevOps 建；用專用的 MinIO access key，不要用 root。
   - ingress 的上傳大小上限要配合 `UPLOAD_MAX_SIZE`（預設 2 GB）。
+  - `PLAY_TOKEN_SECRET`：每台後端用同一把，至少 32 個字元，放在 k8s Secret。換金鑰後，所有播放中的憑證立刻失效（播放頁 5 分鐘內會自動換新的）。
+  - ingress 要帶 `X-Forwarded-Proto: https`，播放憑證的 cookie 才會加上 `Secure`。
   - API 文件不想對外公開的話，設 `API_DOCS_ENABLED=false`，`/swagger-ui.html` 與 `/v3/api-docs` 就會關掉。
   - MinIO 映像檔：官方已不在 Docker Hub 提供，本機用 `bitnamilegacy/minio`，正式環境接公司的 MinIO。

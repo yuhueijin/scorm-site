@@ -14,14 +14,18 @@ type ScormApi = {
   renderCommitCMI(terminateCommit: boolean): { cmi?: unknown };
 };
 
+/** 播放憑證 30 分鐘到期；播放中每 5 分鐘更新一次。 */
+const PLAY_TOKEN_RENEW_MS = 5 * 60 * 1000;
+
 /** 課程這次寫入的狀態與分數；scoId 標明是哪個單元的，切換單元後舊的不會套到新單元上。 */
 type Live = { scoId?: number; status?: string; success?: string; score?: string };
 
 /**
  * 播放器：
  * 1. 向後端取得這個 SCO 的學習紀錄與初始 cmi
- * 2. 建立 scorm-again（1.2 掛在 window.API、2004 掛在 window.API_1484_11），載入上次的進度
- * 3. 把課程放進同網域的 iframe；課程往上層找到 API，呼叫 SetValue / Commit，scorm-again 把 cmi 回存到後端
+ * 2. 取得播放憑證（Next.js 設成這門課路徑的 HttpOnly cookie），課程檔案才讀得到；之後定期更新
+ * 3. 建立 scorm-again（1.2 掛在 window.API、2004 掛在 window.API_1484_11），載入上次的進度
+ * 4. 把課程放進同網域的 iframe；課程往上層找到 API，呼叫 SetValue / Commit，scorm-again 把 cmi 回存到後端
  */
 export default function Player({ pkg, learner }: { pkg: PackageDetail; learner: string }) {
   const firstUnfinished = pkg.scos.find((s) => !s.progress?.completedAt) ?? pkg.scos[0];
@@ -46,8 +50,24 @@ export default function Player({ pkg, learner }: { pkg: PackageDetail; learner: 
     let api: ScormApi | null = null;
     let seq = 0;
     let commitUrl = "";
+    let attemptId = 0;
+    let renewedAt = 0;
     const globalName = is12 ? "API" : "API_1484_11";
     const w = window as unknown as Record<string, unknown>;
+
+    // 播放中定期更新播放憑證；更新失敗就等下一輪再試（憑證 30 分鐘才到期，有好幾次機會）
+    const renew = () => {
+      if (!attemptId || cancelled) return;
+      renewedAt = Date.now();
+      renewPlayToken(attemptId).catch(() => {
+        renewedAt = 0;
+      });
+    };
+    // 分頁在背景時瀏覽器會放慢計時器，電腦睡眠時也不會跑；回到前景時超過 5 分鐘就馬上更新
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - renewedAt >= PLAY_TOKEN_RENEW_MS) renew();
+    };
+    const renewTimer = window.setInterval(renew, PLAY_TOKEN_RENEW_MS);
 
     // 課程沒呼叫 Finish / Terminate 就被關掉（關分頁、切單元、回列表）時，用 sendBeacon 補送最後的 cmi。
     // 課程之後才在自己的 unload 呼叫 Terminate 的話，那一筆序號比較大，後端以它為準。
@@ -65,6 +85,11 @@ export default function Player({ pkg, learner }: { pkg: PackageDetail; learner: 
       const res = await fetch(`/api/scos/${scoId}/attempt`, { cache: "no-store" });
       if (!res.ok) throw new Error(await problemMessage(res));
       const l: Launch = await res.json();
+      // 先拿到播放憑證，iframe 才能載入課程檔案
+      await renewPlayToken(l.attemptId);
+      if (cancelled) return;
+      attemptId = l.attemptId;
+      renewedAt = Date.now();
       const settings = {
         lmsCommitUrl: `/api/attempts/${l.attemptId}/commit`,
         // 課程設值後 15 秒沒再變動就自動回存，課程自己不呼叫 Commit 也不會丟進度
@@ -114,8 +139,11 @@ export default function Player({ pkg, learner }: { pkg: PackageDetail; learner: 
     });
 
     window.addEventListener("pagehide", fallbackCommit);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      window.clearInterval(renewTimer);
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pagehide", fallbackCommit);
       fallbackCommit();
       if (w[globalName] === api) delete w[globalName];
@@ -247,6 +275,15 @@ export default function Player({ pkg, learner }: { pkg: PackageDetail; learner: 
       </div>
     </div>
   );
+}
+
+/**
+ * 取得（或更新）播放憑證。Next.js 把憑證設成只在 /scorm-content/{課程 id}/ 生效的 HttpOnly cookie，
+ * 這裡拿不到憑證本身；後端讀課程檔案時每次都會檢查。
+ */
+async function renewPlayToken(attemptId: number) {
+  const res = await fetch(`/api/attempts/${attemptId}/play-token`, { method: "POST", cache: "no-store" });
+  if (!res.ok) throw new Error(await problemMessage(res));
 }
 
 /** 監聽課程寫入的狀態與分數，顯示在上方。 */

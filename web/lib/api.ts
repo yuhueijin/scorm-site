@@ -2,9 +2,11 @@
 import { cookies } from "next/headers";
 import type { PackageDetail, PackageSummary } from "./types";
 
-const API_URL = process.env.API_URL ?? "http://localhost:8081";
+export const API_URL = process.env.API_URL ?? "http://localhost:8081";
 
 export const LEARNER_COOKIE = "learner";
+/** 播放憑證的 cookie 名稱；後端 PlayTokens.COOKIE 讀的就是它。 */
+export const PLAY_COOKIE = "scorm_play";
 export const DEFAULT_LEARNER = "demo";
 export const LEARNER_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/;
 

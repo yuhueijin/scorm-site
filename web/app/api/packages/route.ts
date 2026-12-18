@@ -1,9 +1,7 @@
 // 上傳 SCORM 套件：不走 next.config.ts 的 rewrites。
 // Next.js 轉送 rewrites 時會把請求內容整個讀進記憶體，超過 10 MB 就截斷，大套件會傳不上去。
 // 這裡把瀏覽器送來的串流直接轉給後端，不佔記憶體。接 Keycloak 之後，在這裡加上 access token。
-import { currentLearner, LEARNER_COOKIE } from "@/lib/api";
-
-const API_URL = process.env.API_URL ?? "http://localhost:8081";
+import { API_URL, currentLearner, LEARNER_COOKIE } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 

@@ -21,6 +21,7 @@ import com.example.scormsite.config.AppProperties;
 import com.example.scormsite.config.OpenApiConfig;
 import com.example.scormsite.scorm.AttemptService.CommitResult;
 import com.example.scormsite.scorm.AttemptService.Launch;
+import com.example.scormsite.scorm.AttemptService.PlayToken;
 import com.example.scormsite.scorm.Views.PackageDetail;
 import com.example.scormsite.scorm.Views.PackageSummary;
 import com.example.scormsite.web.ApiException;
@@ -42,6 +43,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * GET    /api/packages/{id}                 課程內容與每個 SCO 的進度
  * DELETE /api/packages/{id}                 刪除課程（含 MinIO 檔案與學習紀錄）
  * GET    /api/scos/{scoId}/attempt          開始學習：取得學習紀錄與初始 cmi
+ * POST   /api/attempts/{attemptId}/play-token  取得播放憑證（讀課程檔案用，Next.js 設成 cookie）
  * POST   /api/attempts/{attemptId}/commit   進度回存（scorm-again 送來的 {seq, kind, cmi}）
  * </pre>
  * 說明文件在 /swagger-ui.html。
@@ -122,6 +124,24 @@ class ScormApiController {
     ResponseEntity<Launch> open(@Parameter(description = "單元（SCO）id") @PathVariable long scoId,
             HttpServletRequest req) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(attempts.open(scoId, Learner.current(req)));
+    }
+
+    @Tag(name = OpenApiConfig.TAG_LEARNING)
+    @Operation(summary = "取得播放憑證", description = """
+            讀課程檔案（`/scorm-content/{packageId}/…`）要帶的憑證，30 分鐘到期。學習紀錄必須是目前學員的。
+
+            正常流程不會把憑證交給瀏覽器：播放頁呼叫 Next.js 的同名路徑，Next.js 轉呼叫這裡，\
+            再把 `token` 設成 `HttpOnly`、`SameSite=Strict`、Path 是 `contentPath` 的 cookie `scorm_play`。\
+            播放中每 5 分鐘呼叫一次來更新。""")
+    @ApiResponse(responseCode = "200", description = "播放憑證")
+    @ApiResponse(responseCode = "403", description = "這筆學習紀錄不是目前學員的，或是跨站請求")
+    @ApiResponse(responseCode = "404", description = "找不到這筆學習紀錄")
+    @PostMapping("/api/attempts/{attemptId}/play-token")
+    ResponseEntity<PlayToken> playToken(
+            @Parameter(description = "學習紀錄 id（開始學習時拿到的 `attemptId`）") @PathVariable long attemptId,
+            HttpServletRequest req) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(attempts.playToken(attemptId, Learner.current(req)));
     }
 
     /** 平常是 scorm-again 的同步 XHR（application/json）；課程呼叫 Terminate 或關頁時是 sendBeacon（text/plain）。 */
