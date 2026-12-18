@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCORM 網站技術架構</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&family=Noto+Sans+TC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--muted:light-dark(#3e6170,#94bccb);
+  --panel:light-dark(#ffffff,#0c3346);--zone:light-dark(#c8e5ef,#0a2b3b);--line:light-dark(#8fb9c8,#2d5d70);
+  --acc:#ff2e7e;--acc-ink:light-dark(#c4004f,#ff7aa8);--acc-bg:light-dark(#ffe4ee,#3b1230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:600}
+h2{font-size:clamp(24px,3vw,32px);font-weight:600;margin-bottom:12px}
+h3{font-size:18px;font-weight:600;margin:24px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:inherit;text-underline-offset:3px}
+code{font:0.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 16px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--zone)}
+.lead{font-size:18px;color:var(--muted);margin-top:12px}
+.meta{font-size:14px;color:var(--muted)}
+.fig{margin:20px 0 0;overflow-x:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:80ch}
+.dg{display:block;width:100%;height:auto;min-width:780px;color:var(--ink);font-size:12px;font-family:Inter,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.dg text{fill:currentColor}
+.dg .c{text-anchor:middle}
+.dg .b{font-weight:600}
+.dg .t{font-size:14px;font-weight:600}
+.dg .m{fill:var(--muted)}
+.dg .a{fill:var(--acc-ink);font-weight:600}
+.dg .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.dg rect{fill:var(--panel);stroke:currentColor;stroke-width:1.2}
+.dg rect.z{fill:var(--zone);stroke:var(--line)}
+.dg rect.x{stroke:var(--acc);stroke-width:2}
+.dg rect.xf{fill:var(--acc-bg);stroke:var(--acc);stroke-width:1.5}
+.dg line,.dg path,.dg polyline{stroke:currentColor;stroke-width:1.4;fill:none}
+.dg .d{stroke-dasharray:5 4}
+.dg .ll{stroke:var(--line);stroke-dasharray:3 4}
+.dg .ax{stroke:var(--acc)}
+.dg path.mk{fill:currentColor;stroke:none}
+.dg path.mka{fill:var(--acc);stroke:none}
+.nav{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:15px;margin-top:20px}
+.must{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:20px}
+.card{background:var(--acc-bg);border-radius:10px;padding:16px 18px}
+.card h3{margin:0 0 6px;color:var(--acc-ink)}
+.card p{font-size:15px;margin:0 0 8px}
+.where{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto;margin:8px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel)}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;white-space:nowrap;background:var(--zone)}
+td.v{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px 32px}
+ul{margin:0 0 16px;padding-left:20px}
+li{margin:4px 0;max-width:80ch}
+.warn{color:var(--acc-ink);font-weight:600}
+footer{font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+  <h1>SCORM 網站技術架構</h1>
+  <p class="lead">給接手開發的人：系統由哪幾塊組成、資料怎麼流、用了哪些套件，以及哪些地方一改就壞。</p>
+  <p class="meta">對應 2026-12-18 的版本（含課程檔案存取控制）。程式碼：<a href="https://github.com/yuhueijin/scorm-site">github.com/yuhueijin/scorm-site</a>。本機啟動與 API 細節見 README 與 Swagger UI（http://localhost:8081/swagger-ui.html）。</p>
+
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 1000 440" role="img" aria-label="系統組成：瀏覽器只連 Next.js；Next.js 用頁面、route handler 與白名單 rewrites 呼叫 Spring Boot；Spring Boot 讀寫 MariaDB 與 MinIO。課程 iframe 與播放頁同網域，往上層找 SCORM API。">
+    <defs><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker></defs>
+    <!-- 瀏覽器 -->
+    <rect class="z" x="10" y="20" width="240" height="400" rx="10"/>
+    <text class="t c" x="130" y="46">瀏覽器</text>
+    <rect x="30" y="66" width="200" height="164" rx="6"/>
+    <text class="b c" x="130" y="90">網站頁面</text>
+    <text class="c" x="130" y="112">課程列表、上傳、播放頁</text>
+    <text class="c" x="130" y="134">React 19 + scorm-again</text>
+    <text class="c" x="130" y="156">提供 window.API（1.2）</text>
+    <text class="c" x="130" y="176">window.API_1484_11（2004）</text>
+    <text class="c m" x="130" y="204">每 5 分鐘更新播放憑證</text>
+    <rect x="30" y="270" width="200" height="128" rx="6"/>
+    <text class="b c" x="130" y="294">課程 iframe</text>
+    <text class="c" x="130" y="316">/scorm-content/{id}/…</text>
+    <text class="c" x="130" y="338">同網域才找得到</text>
+    <text class="c" x="130" y="358">上層的 window.API</text>
+    <text class="c m" x="130" y="382">自動帶 cookie scorm_play</text>
+    <line x1="130" y1="268" x2="130" y2="234" marker-end="url(#h1)"/>
+    <text x="138" y="256">呼叫 SCORM API</text>
+    <!-- Next.js -->
+    <rect class="z" x="300" y="20" width="240" height="400" rx="10"/>
+    <text class="t c" x="420" y="46">Next.js 16（:3000）</text>
+    <rect x="320" y="66" width="200" height="74" rx="6"/>
+    <text class="b c" x="420" y="90">頁面（Server Components）</text>
+    <text class="c" x="420" y="112">伺服器端呼叫後端</text>
+    <text class="c m" x="420" y="130">帶 learner cookie</text>
+    <rect x="320" y="156" width="200" height="80" rx="6"/>
+    <text class="b c" x="420" y="180">Route handlers</text>
+    <text class="c" x="420" y="202">/api/packages（串流上傳）</text>
+    <text class="c" x="420" y="222">…/play-token → 設 cookie</text>
+    <rect class="x" x="320" y="252" width="200" height="146" rx="6"/>
+    <text class="a c" x="420" y="276">Rewrites（白名單）</text>
+    <text class="c" x="420" y="300">刪除課程</text>
+    <text class="c" x="420" y="320">開始學習、進度回存</text>
+    <text class="c" x="420" y="340">/scorm-content/*</text>
+    <text class="c m" x="420" y="368">其他 /api/* 一律不轉</text>
+    <text class="c m" x="420" y="386">（不能改成 /api/:path*）</text>
+    <!-- 瀏覽器 → Next.js -->
+    <line x1="230" y1="100" x2="318" y2="100" marker-end="url(#h1)"/>
+    <text class="c" x="274" y="92">頁面</text>
+    <line x1="230" y1="170" x2="318" y2="190" marker-end="url(#h1)"/>
+    <text class="c" x="274" y="164">上傳、憑證</text>
+    <line x1="230" y1="214" x2="318" y2="300" marker-end="url(#h1)"/>
+    <text class="c" x="262" y="262">API</text>
+    <line x1="230" y1="340" x2="318" y2="340" marker-end="url(#h1)"/>
+    <text class="c" x="274" y="332">課程檔案</text>
+    <!-- Spring Boot -->
+    <rect class="z" x="590" y="20" width="220" height="400" rx="10"/>
+    <text class="t c" x="700" y="46">Spring Boot 4.2</text>
+    <text class="c m" x="700" y="62">容器 8080 → 本機 8081</text>
+    <rect x="605" y="74" width="190" height="80" rx="6"/>
+    <text class="b c" x="700" y="98">REST API（/api/*）</text>
+    <text class="c" x="700" y="120">ScormApiController</text>
+    <text class="c m" x="700" y="140">Package / AttemptService</text>
+    <rect x="605" y="168" width="190" height="60" rx="6"/>
+    <text class="b c" x="700" y="192">PlayTokens</text>
+    <text class="c" x="700" y="214">HMAC 簽發與驗證</text>
+    <rect x="605" y="242" width="190" height="90" rx="6"/>
+    <text class="b c" x="700" y="266">課程檔案</text>
+    <text class="c" x="700" y="288">ContentController</text>
+    <text class="c m" x="700" y="308">驗證憑證、Range、304</text>
+    <rect x="605" y="346" width="190" height="56" rx="6"/>
+    <text class="b c" x="700" y="370">Swagger UI</text>
+    <text class="c m" x="700" y="390">/swagger-ui.html</text>
+    <!-- Next.js → Spring Boot -->
+    <text class="c m" x="565" y="62">HTTP</text>
+    <line x1="520" y1="100" x2="603" y2="100" marker-end="url(#h1)"/>
+    <line x1="520" y1="196" x2="603" y2="130" marker-end="url(#h1)"/>
+    <line x1="520" y1="300" x2="603" y2="144" marker-end="url(#h1)"/>
+    <line x1="520" y1="340" x2="603" y2="300" marker-end="url(#h1)"/>
+    <!-- 資料 -->
+    <rect class="z" x="860" y="66" width="130" height="134" rx="10"/>
+    <text class="t c" x="925" y="92">MariaDB 12</text>
+    <text class="c" x="925" y="116">課程、單元</text>
+    <text class="c" x="925" y="136">學習紀錄</text>
+    <text class="c m" x="925" y="160">JdbcClient</text>
+    <text class="c m" x="925" y="182">本機 :3309</text>
+    <rect class="z" x="860" y="240" width="130" height="158" rx="10"/>
+    <text class="t c" x="925" y="266">MinIO</text>
+    <text class="c" x="925" y="290">課程檔案</text>
+    <text class="c" x="925" y="310">原始 zip</text>
+    <text class="c m" x="925" y="334">AWS SDK v2</text>
+    <text class="c m" x="925" y="354">path-style</text>
+    <text class="c m" x="925" y="378">管理介面 :9101</text>
+    <line x1="795" y1="110" x2="858" y2="110" marker-end="url(#h1)"/>
+    <line x1="795" y1="140" x2="858" y2="270" marker-end="url(#h1)"/>
+    <line x1="795" y1="300" x2="858" y2="300" marker-end="url(#h1)"/>
+  </svg>
+  <figcaption>瀏覽器只連 Next.js（:3000）。Next.js 用三種方式呼叫後端：頁面在伺服器端呼叫、route handler 轉送上傳與播放憑證、白名單 rewrites 轉送瀏覽器的三支 API 與課程檔案。粉紅色框是最容易被改壞的地方。</figcaption>
+  </figure>
+
+  <nav class="nav" aria-label="章節">
+    <a href="#must">必讀注意事項</a><a href="#play">播放流程</a><a href="#access">存取控制</a><a href="#commit">進度回存</a><a href="#upload">上傳流程</a><a href="#data">資料模型</a><a href="#packages">使用的套件</a><a href="#run">服務與設定</a><a href="#code">程式碼地圖</a><a href="#dev">開發與測試</a><a href="#notes">完整注意事項</a><a href="#todo">還沒做</a>
+  </nav>
+</div>
+</header>
+
+<section class="band alt" id="must">
+<div class="wrap">
+  <h2>接手前一定要知道的 8 件事</h2>
+  <p>每一項都是實際踩過、或改了就會出問題的地方。改到相關程式前，先看這裡。</p>
+  <div class="must">
+    <div class="card">
+      <h3>課程檔案一定要跟播放頁同網域</h3>
+      <p>課程在 iframe 裡往上層視窗找 <code>window.API</code> / <code>window.API_1484_11</code>，瀏覽器只允許同網域讀上層。所以 <code>/scorm-content/*</code> 由 Next.js 轉給後端（正式環境可由 ingress 直接導到後端），不能放到 CDN 或別的網域。</p>
+      <div class="where">next.config.ts、ContentController.java</div>
+    </div>
+    <div class="card">
+      <h3>rewrites 是白名單，不要改回 /api/:path*</h3>
+      <p>陣列形式的 rewrites 比動態路由先比對。改成 <code>/api/:path*</code> 會蓋掉 <code>app/api/attempts/[attemptId]/play-token/route.ts</code>，播放憑證直接出現在回應裡，課程的 JavaScript 也拿得到。新增瀏覽器要呼叫的 API 時，逐一加進白名單。正式環境的 ingress 也只能把 <code>/scorm-content/</code> 直接導到後端。</p>
+      <div class="where">web/next.config.ts</div>
+    </div>
+    <div class="card">
+      <h3>上傳不能走 rewrites</h3>
+      <p>Next.js 16.5 轉送 rewrites 時把請求內容讀進記憶體，超過 10 MB 就截斷，後端等到逾時。上傳由 route handler 串流轉送（fetch 加 <code>duplex: "half"</code>），實測 80 MB 約 3 秒。</p>
+      <div class="where">web/app/api/packages/route.ts</div>
+    </div>
+    <div class="card">
+      <h3>scorm-again 的設定都有原因</h3>
+      <p><code>useAsynchronousCommits: false</code>：SCORM 規範的同步回存。<code>autocommit</code> 15 秒：有些課程從不呼叫 Commit。<code>selfReportSessionTime: true</code>：拿掉後 total_time 永遠是 0。<code>requestHandler</code>：把每次回存包成 <code>{seq, kind, cmi}</code>。</p>
+      <div class="where">web/app/play/[id]/Player.tsx</div>
+    </div>
+    <div class="card">
+      <h3>進度回存靠序號，端點讀原始 bytes</h3>
+      <p>關頁時同步 XHR 與 sendBeacon 的到達順序不一定，後端只套用 <code>seq</code> 比已存的大的那筆。sendBeacon 的 Content-Type 是 <code>text/plain</code>，所以回存端點自己讀 bytes 再解析；改成 <code>@RequestBody</code> 會收不到關頁時的最後一筆。</p>
+      <div class="where">ScormApiController.commit、AttemptService.commit</div>
+    </div>
+    <div class="card">
+      <h3>課程檔案每次都要驗證播放憑證</h3>
+      <p><code>PLAY_TOKEN_SECRET</code> 每台後端要同一把（至少 32 字元），換掉會讓播放中的憑證全部失效。回應是 <code>Cache-Control: private, no-cache</code> 加 ETag / 304；改回 <code>max-age</code> 的話，快取期間不經過後端，權限檢查就被繞過。</p>
+      <div class="where">PlayTokens.java、ContentController.java</div>
+    </div>
+    <div class="card">
+      <h3>改資料表要自己處理</h3>
+      <p>沒有 Flyway。<code>db/schema.sql</code> 只在 MariaDB 的 volume 第一次建立時執行：改了它，既有的本機資料庫不會變（要自己 ALTER，或 <code>docker compose down -v</code> 清掉全部資料）。應用程式帳號 <code>scorm_app</code> 只有 DML 權限，正式環境的變更走公司的資料庫變更流程。</p>
+      <div class="where">db/schema.sql、db/grants.sql</div>
+    </div>
+    <div class="card">
+      <h3>登入還是暫時的</h3>
+      <p>學員身分是 cookie <code>learner</code>，可以隨便改：任何人都能上傳、刪除課程，也能用別人的身分取得播放憑證。刪除課程會連同所有學員的學習紀錄一起刪（ON DELETE CASCADE）。接 Keycloak 時要換的地方見「完整注意事項」。</p>
+      <div class="where">web/Learner.java、web/lib/api.ts</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="play">
+<div class="wrap">
+  <h2>播放流程：從開課到回存</h2>
+  <p>播放頁（<code>Player.tsx</code>）是瀏覽器端的 LMS：它向後端拿初始資料與播放憑證、建立 scorm-again 讓課程呼叫，並把課程寫入的進度回存到後端。</p>
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 940 680" role="img" aria-label="播放流程的循序圖：開始學習、取得播放憑證、建立 scorm-again、載入課程檔案、課程呼叫 SCORM API、回存進度、定期更新憑證、課程結束。">
+    <defs>
+      <marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+    </defs>
+    <rect class="z" x="5" y="14" width="150" height="40" rx="6"/><text class="b c" x="80" y="39">課程 iframe</text>
+    <rect class="z" x="185" y="14" width="150" height="40" rx="6"/><text class="b c" x="260" y="39">播放頁 Player.tsx</text>
+    <rect class="z" x="365" y="14" width="150" height="40" rx="6"/><text class="b c" x="440" y="39">Next.js</text>
+    <rect class="z" x="555" y="14" width="150" height="40" rx="6"/><text class="b c" x="630" y="39">Spring Boot</text>
+    <rect class="z" x="765" y="14" width="150" height="40" rx="6"/><text class="b c" x="840" y="39">MariaDB / MinIO</text>
+    <line class="ll" x1="80" y1="54" x2="80" y2="670"/>
+    <line class="ll" x1="260" y1="54" x2="260" y2="670"/>
+    <line class="ll" x1="440" y1="54" x2="440" y2="670"/>
+    <line class="ll" x1="630" y1="54" x2="630" y2="670"/>
+    <line class="ll" x1="840" y1="54" x2="840" y2="670"/>
+    <!-- ① -->
+    <line x1="260" y1="96" x2="628" y2="96" marker-end="url(#h2)"/>
+    <text x="268" y="90">① GET /api/scos/{id}/attempt</text>
+    <text class="m" x="446" y="110">rewrite</text>
+    <line x1="630" y1="118" x2="838" y2="118" marker-end="url(#h2)"/>
+    <text x="638" y="112">建立或讀出學習紀錄</text>
+    <line class="d" x1="630" y1="142" x2="262" y2="142" marker-end="url(#h2)"/>
+    <text x="268" y="136">cmi、attemptId、launchUrl</text>
+    <!-- ② -->
+    <line x1="260" y1="186" x2="438" y2="186" marker-end="url(#h2)"/>
+    <text x="268" y="180">② POST …/play-token</text>
+    <line x1="440" y1="206" x2="628" y2="206" marker-end="url(#h2)"/>
+    <text x="448" y="200">route handler 轉呼叫</text>
+    <line class="d" x1="630" y1="230" x2="442" y2="230" marker-end="url(#h2)"/>
+    <text x="448" y="224">token（HMAC，30 分鐘）</text>
+    <line class="d ax" x1="440" y1="254" x2="262" y2="254" marker-end="url(#h2)"/>
+    <text class="a" x="268" y="248">Set-Cookie scorm_play</text>
+    <!-- ③ -->
+    <rect x="130" y="276" width="260" height="34" rx="6"/>
+    <text class="c" x="260" y="298">③ scorm-again 載入 cmi → window.API</text>
+    <!-- ④ -->
+    <line x1="260" y1="340" x2="82" y2="340" marker-end="url(#h2)"/>
+    <text x="88" y="334">④ iframe 開 launchUrl</text>
+    <!-- ⑤ -->
+    <line x1="80" y1="384" x2="628" y2="384" marker-end="url(#h2)"/>
+    <text x="88" y="378">⑤ GET /scorm-content/…（帶 cookie）</text>
+    <text class="m" x="446" y="398">rewrite</text>
+    <line x1="630" y1="406" x2="838" y2="406" marker-end="url(#h2)"/>
+    <text x="638" y="400">驗證憑證 → 讀 MinIO</text>
+    <line class="d" x1="630" y1="430" x2="82" y2="430" marker-end="url(#h2)"/>
+    <text x="88" y="424">200 / 206 / 304</text>
+    <!-- ⑥ -->
+    <line x1="80" y1="474" x2="258" y2="474" marker-end="url(#h2)"/>
+    <text x="88" y="468">⑥ LMSSetValue…</text>
+    <!-- ⑦ -->
+    <line x1="260" y1="518" x2="628" y2="518" marker-end="url(#h2)"/>
+    <text x="268" y="512">⑦ POST …/commit {seq, kind, cmi}</text>
+    <text class="m" x="446" y="532">rewrite</text>
+    <line x1="630" y1="540" x2="838" y2="540" marker-end="url(#h2)"/>
+    <text x="638" y="534">seq 比較大才更新</text>
+    <!-- ⑧ -->
+    <line x1="260" y1="584" x2="438" y2="584" marker-end="url(#h2)"/>
+    <text x="268" y="578">⑧ 每 5 分鐘 play-token</text>
+    <line x1="440" y1="600" x2="628" y2="600" marker-end="url(#h2)"/>
+    <text x="448" y="594">換一張新憑證</text>
+    <!-- ⑨ -->
+    <line x1="80" y1="636" x2="258" y2="636" marker-end="url(#h2)"/>
+    <text x="88" y="630">⑨ LMSFinish</text>
+    <line x1="260" y1="658" x2="628" y2="658" marker-end="url(#h2)"/>
+    <text x="268" y="652">sendBeacon（kind: terminate）→ 顯示結束畫面</text>
+  </svg>
+  <figcaption>① 到 ③ 做完才放 iframe，課程第一個請求就帶得到憑證。⑦ 平常是同步 XHR，課程設值後 15 秒沒再變也會自動回存；⑨ 之後連線結束，播放頁收起課程，提供「下一個單元」「重新開啟」「回課程列表」。課程沒呼叫 LMSFinish 就被關掉時，播放頁在 pagehide 與元件卸載時用 sendBeacon 補送一次（kind: fallback）。</figcaption>
+  </figure>
+</div>
+</section>
+
+<section class="band alt" id="access">
+<div class="wrap">
+  <h2>課程檔案的存取控制：只有網址讀不到</h2>
+  <p>每次讀 <code>/scorm-content/{課程 id}/…</code> 都要帶這門課的播放憑證。憑證是 HMAC 簽章，不存資料庫，多台後端只要用同一把金鑰。</p>
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 960 430" role="img" aria-label="播放憑證的簽發與驗證：播放頁經 Next.js route handler 向後端要憑證，後端確認學習紀錄是目前學員的再簽發，Next.js 設成限定課程路徑的 HttpOnly cookie；每個課程檔案請求依序檢查簽章、到期、課程，任一不符回 403。">
+    <defs>
+      <marker id="h3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+      <marker id="h3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mka" d="M0,0L10,5L0,10z"/></marker>
+    </defs>
+    <text class="t" x="10" y="22">簽發（開始學習時，之後每 5 分鐘）</text>
+    <rect x="10" y="36" width="200" height="72" rx="6"/>
+    <text class="b c" x="110" y="60">播放頁</text>
+    <text class="c mono" x="110" y="84">POST …/play-token</text>
+    <rect x="250" y="36" width="210" height="72" rx="6"/>
+    <text class="b c" x="355" y="60">Next.js route handler</text>
+    <text class="c" x="355" y="84">token 不回給 JavaScript</text>
+    <rect x="500" y="36" width="210" height="72" rx="6"/>
+    <text class="b c" x="605" y="60">AttemptService.playToken</text>
+    <text class="c" x="605" y="84">學習紀錄是目前學員的？</text>
+    <rect x="750" y="36" width="200" height="72" rx="6"/>
+    <text class="b c" x="850" y="60">PlayTokens.issue</text>
+    <text class="c mono" x="850" y="84">HMAC-SHA256</text>
+    <text class="c m" x="850" y="100">學員|課程|紀錄|到期</text>
+    <line x1="210" y1="72" x2="248" y2="72" marker-end="url(#h3)"/>
+    <line x1="460" y1="72" x2="498" y2="72" marker-end="url(#h3)"/>
+    <line x1="710" y1="72" x2="748" y2="72" marker-end="url(#h3)"/>
+    <rect class="xf" x="250" y="140" width="460" height="56" rx="6"/>
+    <text class="c mono" x="480" y="162">Set-Cookie: scorm_play=…; Path=/scorm-content/6/</text>
+    <text class="c mono" x="480" y="184">HttpOnly; SameSite=Strict; Max-Age=1800（https 加 Secure）</text>
+    <path d="M850,108 V168 H712" marker-end="url(#h3)"/>
+    <text x="760" y="160">回傳 token</text>
+    <path d="M250,168 H110 V110" marker-end="url(#h3)"/>
+    <text x="118" y="160">瀏覽器存起來</text>
+    <text class="t" x="10" y="242">驗證（每一個課程檔案請求）</text>
+    <rect x="10" y="256" width="200" height="72" rx="6"/>
+    <text class="b c mono" x="110" y="282">GET /scorm-content/6/a.js</text>
+    <text class="c" x="110" y="306">瀏覽器自動帶 cookie</text>
+    <rect x="250" y="256" width="150" height="72" rx="6"/>
+    <text class="b c" x="325" y="298">簽章正確？</text>
+    <rect x="430" y="256" width="150" height="72" rx="6"/>
+    <text class="b c" x="505" y="298">還沒到期？</text>
+    <rect x="610" y="256" width="150" height="72" rx="6"/>
+    <text class="b c" x="685" y="298">是課程 6 的？</text>
+    <rect x="790" y="256" width="160" height="72" rx="6"/>
+    <text class="b c" x="870" y="282">從 MinIO 讀檔</text>
+    <text class="c" x="870" y="306">ETag 相同回 304</text>
+    <line x1="210" y1="292" x2="248" y2="292" marker-end="url(#h3)"/>
+    <line x1="400" y1="292" x2="428" y2="292" marker-end="url(#h3)"/>
+    <text class="c m" x="414" y="284">是</text>
+    <line x1="580" y1="292" x2="608" y2="292" marker-end="url(#h3)"/>
+    <text class="c m" x="594" y="284">是</text>
+    <line x1="760" y1="292" x2="788" y2="292" marker-end="url(#h3)"/>
+    <text class="c m" x="774" y="284">是</text>
+    <line class="ax" x1="325" y1="328" x2="325" y2="372" marker-end="url(#h3a)"/>
+    <line class="ax" x1="505" y1="328" x2="505" y2="372" marker-end="url(#h3a)"/>
+    <line class="ax" x1="685" y1="328" x2="685" y2="372" marker-end="url(#h3a)"/>
+    <text class="a" x="333" y="354">否</text><text class="a" x="513" y="354">否</text><text class="a" x="693" y="354">否</text>
+    <rect class="xf" x="250" y="374" width="510" height="40" rx="6"/>
+    <text class="c" x="505" y="399">403：先檢查權限，再查課程在不在（沒權限的人查不出課程是否存在）</text>
+  </svg>
+  <figcaption>cookie 的 Path 只限這門課，所以它不會送給別門課、也不會送給 /api；HttpOnly 讓頁面與課程的 JavaScript 都讀不到。瀏覽器快取的檔案也要先問後端（no-cache + If-None-Match），所以快取同樣經過這三道檢查。</figcaption>
+  </figure>
+  <div class="cols">
+    <div>
+      <h3>之後要加權限規則，加在哪裡</h3>
+      <p>「這個人能不能上這門課」（課程對象、在職狀態）加在 <code>AttemptService.playToken</code>。播放頁每 5 分鐘換一次憑證，所以權限被拿掉後最慢 30 分鐘（憑證有效時間）就讀不到課程檔案。</p>
+    </div>
+    <div>
+      <h3>它擋不住什麼</h3>
+      <p>課程與網站同網域，課程裡的 JavaScript 可以用目前學員的身分呼叫網站的 API。播放憑證防的是「拿網址給別人」，不是惡意課程；只能上傳可信任的課程。</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="commit">
+<div class="wrap">
+  <h2>進度回存：晚到的舊資料不能蓋掉新的</h2>
+  <p>每次回存都帶遞增的 <code>seq</code>（從開始學習時的 <code>commitSeq</code> 往上編）。後端用一行條件式 UPDATE 擋掉較舊的那筆，並一樣回成功，課程不需要知道。</p>
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 900 270" role="img" aria-label="回存順序：seq 7 的同步請求比 seq 8 的 sendBeacon 晚到後端，後端先套用 seq 8，seq 7 因為比已存的小而略過。">
+    <defs><marker id="h4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker></defs>
+    <text class="b" x="10" y="64">瀏覽器</text>
+    <text class="b" x="10" y="204">後端</text>
+    <line class="ll" x1="80" y1="60" x2="880" y2="60"/>
+    <line class="ll" x1="80" y1="200" x2="880" y2="200"/>
+    <text class="m" x="820" y="246">時間 →</text>
+    <line x1="200" y1="60" x2="618" y2="198" marker-end="url(#h4)"/>
+    <text class="c" x="200" y="46">seq 7（同步 XHR）</text>
+    <line x1="330" y1="60" x2="418" y2="198" marker-end="url(#h4)"/>
+    <text class="c" x="345" y="46">seq 8（關頁 sendBeacon）</text>
+    <text class="c b" x="420" y="222">套用 seq 8</text>
+    <text class="c m" x="420" y="240">commit_seq 6 → 8</text>
+    <text class="c a" x="620" y="222">seq 7 &lt; 8：略過</text>
+    <text class="c m" x="620" y="240">仍回 {result: true}</text>
+    <rect x="600" y="86" width="290" height="56" rx="6"/>
+    <text class="c mono" x="745" y="110">UPDATE scorm_attempt …</text>
+    <text class="c mono" x="745" y="128">WHERE id = ? AND commit_seq &lt; ?</text>
+  </svg>
+  <figcaption>回存是整包覆蓋 cmi；狀態、分數、累計時間另外拆成欄位方便查詢。<code>completed_at</code> 第一次達到完成條件時寫入，之後不會被清掉。</figcaption>
+  </figure>
+</div>
+</section>
+
+<section class="band alt" id="upload">
+<div class="wrap">
+  <h2>上傳流程：檢查全過才寫入，失敗不留垃圾</h2>
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 960 270" role="img" aria-label="上傳流程：瀏覽器上傳、Next.js 串流轉送、後端寫暫存檔、開 zip、找 manifest 並檢查、解析 manifest、寫資料庫、平行放進 MinIO、標成 READY。前段失敗回錯誤，後段失敗清掉已寫入的檔案與資料。">
+    <defs><marker id="h5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker></defs>
+    <rect x="10" y="20" width="200" height="78" rx="6"/>
+    <text class="b c" x="110" y="44">瀏覽器 XHR</text>
+    <text class="c" x="110" y="66">顯示上傳進度</text>
+    <rect x="250" y="20" width="200" height="78" rx="6"/>
+    <text class="b c" x="350" y="44">Next.js route handler</text>
+    <text class="c" x="350" y="66">串流轉送，不進記憶體</text>
+    <rect x="490" y="20" width="200" height="78" rx="6"/>
+    <text class="b c" x="590" y="44">寫暫存檔、開 zip</text>
+    <text class="c" x="590" y="66">檔名 UTF-8，失敗改 MS950</text>
+    <text class="c a" x="590" y="86">失敗 → 422</text>
+    <rect x="730" y="20" width="220" height="78" rx="6"/>
+    <text class="b c" x="840" y="44">找最淺的 imsmanifest.xml</text>
+    <text class="c" x="840" y="66">路徑、≤ 20,000 檔、≤ 4 GB</text>
+    <text class="c a" x="840" y="86">失敗 → 422</text>
+    <line x1="210" y1="59" x2="248" y2="59" marker-end="url(#h5)"/>
+    <line x1="450" y1="59" x2="488" y2="59" marker-end="url(#h5)"/>
+    <line x1="690" y1="59" x2="728" y2="59" marker-end="url(#h5)"/>
+    <line x1="840" y1="98" x2="840" y2="148" marker-end="url(#h5)"/>
+    <rect x="730" y="150" width="220" height="78" rx="6"/>
+    <text class="b c" x="840" y="174">解析 manifest</text>
+    <text class="c" x="840" y="196">版本、單元、進入頁存在？</text>
+    <text class="c a" x="840" y="216">失敗 → 422</text>
+    <rect x="490" y="150" width="200" height="78" rx="6"/>
+    <text class="b c" x="590" y="174">寫資料庫</text>
+    <text class="c mono" x="590" y="196">status = UPLOADING</text>
+    <rect class="x" x="250" y="150" width="200" height="78" rx="6"/>
+    <text class="b c" x="350" y="174">平行放進 MinIO</text>
+    <text class="c" x="350" y="196">8 條；最後放 source.zip</text>
+    <text class="c a" x="350" y="216">失敗 → 清掉檔案與資料列</text>
+    <rect x="10" y="150" width="200" height="78" rx="6"/>
+    <text class="b c mono" x="110" y="174">status = READY</text>
+    <text class="c" x="110" y="196">回 201，列表看得到</text>
+    <line x1="730" y1="189" x2="692" y2="189" marker-end="url(#h5)"/>
+    <line x1="490" y1="189" x2="452" y2="189" marker-end="url(#h5)"/>
+    <line x1="250" y1="189" x2="212" y2="189" marker-end="url(#h5)"/>
+  </svg>
+  <figcaption>上傳是同步的：解壓、放進 MinIO 都做完才回應（route handler 的 fetch 預設 5 分鐘逾時）。只有 READY 的課程會出現在列表、能播放。zip 外面多包一層資料夾沒關係；<code>__MACOSX/</code>、<code>.DS_Store</code>、<code>Thumbs.db</code> 會略過。</figcaption>
+  </figure>
+</div>
+</section>
+
+<section class="band" id="data">
+<div class="wrap">
+  <h2>資料模型：三張表，加一個 MinIO bucket</h2>
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 960 300" role="img" aria-label="資料表：scorm_package 一對多 scorm_sco，scorm_sco 一對多 scorm_attempt，都是 ON DELETE CASCADE；每人每個單元一筆學習紀錄。">
+    <defs><marker id="h6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mka" d="M0,0L10,5L0,10z"/></marker></defs>
+    <rect class="z" x="10" y="20" width="250" height="196" rx="8"/>
+    <text class="t" x="24" y="44">scorm_package</text>
+    <text class="mono" x="24" y="70">id PK</text>
+    <text class="mono" x="24" y="90">title</text>
+    <text class="mono" x="24" y="110">scorm_version  1.2 / 2004</text>
+    <text class="mono" x="24" y="130">original_filename</text>
+    <text class="mono" x="24" y="150">file_count, total_bytes</text>
+    <text class="mono" x="24" y="170">status  UPLOADING / READY</text>
+    <text class="mono" x="24" y="190">created_at  (UTC)</text>
+    <rect class="z" x="340" y="20" width="250" height="236" rx="8"/>
+    <text class="t" x="354" y="44">scorm_sco</text>
+    <text class="mono" x="354" y="70">id PK</text>
+    <text class="mono" x="354" y="90">package_id FK</text>
+    <text class="mono" x="354" y="110">seq  manifest 的順序</text>
+    <text class="mono" x="354" y="130">identifier, title</text>
+    <text class="mono" x="354" y="150">launch_href  進入頁</text>
+    <text class="mono" x="354" y="170">mastery_score  原樣保存</text>
+    <text class="mono" x="354" y="190">launch_data, max_time…</text>
+    <text class="mono" x="354" y="210">completion_threshold</text>
+    <text class="mono m" x="354" y="236">UNIQUE (package_id, seq)</text>
+    <rect class="z" x="670" y="20" width="280" height="276" rx="8"/>
+    <text class="t" x="684" y="44">scorm_attempt</text>
+    <text class="mono" x="684" y="70">id PK</text>
+    <text class="mono" x="684" y="90">sco_id FK, learner_id</text>
+    <text class="mono" x="684" y="110">cmi  整包 JSON</text>
+    <text class="mono" x="684" y="130">commit_seq  已套用的最大序號</text>
+    <text class="mono" x="684" y="150">completion_status</text>
+    <text class="mono" x="684" y="170">success_status</text>
+    <text class="mono" x="684" y="190">score_raw, score_scaled</text>
+    <text class="mono" x="684" y="210">total_time  課程格式原樣</text>
+    <text class="mono" x="684" y="230">completed_at  不會清掉</text>
+    <text class="mono" x="684" y="250">created_at, updated_at</text>
+    <text class="mono m" x="684" y="276">UNIQUE (sco_id, learner_id)</text>
+    <line class="ax" x1="260" y1="80" x2="338" y2="80" marker-end="url(#h6)"/>
+    <text class="c" x="299" y="72">1 : N</text>
+    <line class="ax" x1="590" y1="80" x2="668" y2="80" marker-end="url(#h6)"/>
+    <text class="c" x="629" y="72">1 : N</text>
+    <text class="c a" x="465" y="282">兩條都是 ON DELETE CASCADE：刪課程＝刪所有人的學習紀錄</text>
+  </svg>
+  <figcaption>時間一律存 UTC（<code>UTC_TIMESTAMP(3)</code>），畫面用 Asia/Taipei 顯示。每人每個單元只有一筆學習紀錄，重開會接著上次的進度；同時開兩個分頁靠 <code>INSERT IGNORE</code> 保證只建一筆。</figcaption>
+  </figure>
+  <h3>MinIO 的 key 規則（PackageStorage.java）</h3>
+<div class="scroll"><table>
+    <thead><tr><th>key（bucket 是 <code>S3_BUCKET</code>，預設 scorm）</th><th>內容</th></tr></thead>
+    <tbody>
+      <tr><td><code>packages/{課程 id}/content/{套件內路徑}</code></td><td>解開的課程檔案，播放時讀這裡</td></tr>
+      <tr><td><code>packages/{課程 id}/source.zip</code></td><td>原始上傳的 zip，留著備查；播放路徑讀不到</td></tr>
+    </tbody>
+  </table></div>
+</div>
+</section>
+
+<section class="band alt" id="packages">
+<div class="wrap">
+  <h2>使用的套件</h2>
+  <p>版本取自 <code>api/pom.xml</code>、<code>web/package-lock.json</code> 與 Maven 解析出來的依賴。沒有用 ORM、UI 元件庫或 CSS 框架。</p>
+  <h3>後端（Maven，api/pom.xml）</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>套件</th><th>版本</th><th>用途</th><th>注意</th></tr></thead>
+    <tbody>
+      <tr><td>Java（Eclipse Temurin）</td><td class="v">21</td><td>執行環境</td><td>虛擬執行緒已開（<code>spring.threads.virtual.enabled</code>）</td></tr>
+      <tr><td>spring-boot-starter-parent</td><td class="v">4.2.0</td><td>框架；Spring Framework 7.1.0、Tomcat 11.0.27</td><td>Jackson 3：import 是 <code>tools.jackson.*</code>，不是 <code>com.fasterxml.jackson.*</code></td></tr>
+      <tr><td>spring-boot-starter-webmvc</td><td class="v">Boot 管理</td><td>REST API、ProblemDetail</td><td>錯誤一律丟 <code>ApiException</code></td></tr>
+      <tr><td>spring-boot-starter-jdbc</td><td class="v">Boot 管理</td><td>JdbcClient、HikariCP 7.1.0</td><td>沒有 JPA，SQL 直接寫在 Service 裡</td></tr>
+      <tr><td>spring-boot-starter-actuator</td><td class="v">Boot 管理</td><td><code>/actuator/health</code></td><td>只開 health</td></tr>
+      <tr><td>mariadb-java-client</td><td class="v">3.5.11</td><td>JDBC driver</td><td>runtime scope</td></tr>
+      <tr><td>AWS SDK v2：s3（apache5-client）</td><td class="v">2.61.1</td><td>連 MinIO</td><td>排除 netty；path-style；checksum 設 <code>WHEN_REQUIRED</code>（SDK 2.30 起預設每個請求算 CRC，舊版 MinIO 不相容）</td></tr>
+      <tr><td>springdoc-openapi-starter-webmvc-ui</td><td class="v">3.3.0</td><td>OpenAPI 3.1 + Swagger UI 5.36.0（swagger-core 3.0.0）</td><td>3.3.0 是對 Boot 4.2.0 建置的，升 Boot 要一起看</td></tr>
+      <tr><td>spring-boot-starter-test</td><td class="v">Boot 管理</td><td>JUnit 5、AssertJ</td><td>目前只有單元測試</td></tr>
+      <tr><td>自己寫：ManifestParser</td><td class="v">—</td><td>解析 <code>imsmanifest.xml</code></td><td>用 JDK 內建 XML，關掉 DTD 與外部實體（防 XXE），不加依賴</td></tr>
+    </tbody>
+  </table></div>
+  <h3>前端（npm，web/package.json）</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>套件</th><th>版本</th><th>用途</th><th>注意</th></tr></thead>
+    <tbody>
+      <tr><td>next</td><td class="v">16.5.1</td><td>App Router、Turbopack、<code>output: "standalone"</code></td><td>rewrites 在 build 時寫死，<code>API_URL</code> 是 Docker build arg</td></tr>
+      <tr><td>react、react-dom</td><td class="v">19.3.1</td><td>畫面</td><td>樣式只有 <code>app/globals.css</code></td></tr>
+      <tr><td>scorm-again</td><td class="v">3.7.1</td><td>瀏覽器端的 SCORM 1.2 / 2004 API（MIT）</td><td>用動態 import：<code>scorm-again/scorm12</code>、<code>scorm-again/scorm2004</code></td></tr>
+      <tr><td>typescript</td><td class="v">5.9.3</td><td>型別</td><td><code>next build</code> 會跑型別檢查</td></tr>
+      <tr><td>@types/node、@types/react、@types/react-dom</td><td class="v">24.19.5、19.3.3、19.3.0</td><td>型別定義</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <h3>映像檔（docker-compose.yml、Dockerfile）</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>映像檔</th><th>版本</th><th>用途</th><th>注意</th></tr></thead>
+    <tbody>
+      <tr><td>mariadb</td><td class="v">12.3.4</td><td>資料庫</td><td><code>schema.sql</code>、<code>grants.sql</code> 只在第一次建立 volume 時執行</td></tr>
+      <tr><td>bitnamilegacy/minio</td><td class="v">latest</td><td>本機物件儲存</td><td class="warn">官方映像已不在 Docker Hub；沒有釘版本。正式環境用公司的 MinIO</td></tr>
+      <tr><td>maven</td><td class="v">3.9-eclipse-temurin-21</td><td>建置後端、<code>scripts/mvn.sh</code></td><td>依賴快取：建置用 BuildKit cache mount，<code>mvn.sh</code> 用 volume <code>scorm-site-m2</code></td></tr>
+      <tr><td>eclipse-temurin</td><td class="v">21-jre</td><td>執行後端</td><td>以 <code>app</code> 使用者執行</td></tr>
+      <tr><td>node</td><td class="v">24-alpine</td><td>建置與執行前端</td><td>以 <code>node</code> 使用者執行</td></tr>
+    </tbody>
+  </table></div>
+</div>
+</section>
+
+<section class="band" id="run">
+<div class="wrap">
+  <h2>服務、port 與設定</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>服務</th><th>容器內</th><th>本機</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>web</td><td class="v">3000</td><td class="v">127.0.0.1:3000</td><td>網站；瀏覽器只連這裡</td></tr>
+      <tr><td>api</td><td class="v">8080</td><td class="v">127.0.0.1:8081</td><td>只給除錯與 Swagger UI；容器之間用 <code>http://api:8080</code></td></tr>
+      <tr><td>db</td><td class="v">3306</td><td class="v">127.0.0.1:3309</td><td>帳號 <code>scorm_app</code>，只有 DML 權限</td></tr>
+      <tr><td>minio</td><td class="v">9000（S3）、9001（管理）</td><td class="v">127.0.0.1:9101</td><td>只開管理介面到本機；S3 只給容器內用</td></tr>
+    </tbody>
+  </table></div>
+  <h3>環境變數</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>變數</th><th>給誰</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td><code>DB_ROOT_PASSWORD</code>、<code>DB_PASSWORD</code></td><td>db、api</td><td>放在 <code>.env</code>（不進版控，範本是 <code>.env.example</code>）</td></tr>
+      <tr><td><code>MINIO_ROOT_USER</code>、<code>MINIO_ROOT_PASSWORD</code></td><td>minio、api</td><td>本機後端直接用 root；正式環境改用專用 access key</td></tr>
+      <tr><td><code>PLAY_TOKEN_SECRET</code></td><td>api</td><td class="warn">播放憑證的 HMAC 金鑰，至少 32 字元，每台後端同一把（<code>openssl rand -base64 48</code>）</td></tr>
+      <tr><td><code>DB_URL</code>、<code>DB_USER</code></td><td>api</td><td>compose 裡已設好</td></tr>
+      <tr><td><code>S3_ENDPOINT</code>、<code>S3_ACCESS_KEY</code>、<code>S3_SECRET_KEY</code>、<code>S3_BUCKET</code>、<code>S3_REGION</code></td><td>api</td><td>MinIO 連線</td></tr>
+      <tr><td><code>S3_CREATE_BUCKET</code></td><td>api</td><td>預設 true（本機自動建 bucket）；正式環境設 false</td></tr>
+      <tr><td><code>UPLOAD_MAX_SIZE</code></td><td>api</td><td>上傳上限，預設 2GB；ingress 的上限要配合</td></tr>
+      <tr><td><code>API_DOCS_ENABLED</code></td><td>api</td><td>設 false 關掉 <code>/swagger-ui.html</code> 與 <code>/v3/api-docs</code></td></tr>
+      <tr><td><code>API_URL</code></td><td>web</td><td>build 時寫進 rewrites，執行時給 Server Components 與 route handler；兩個都要給</td></tr>
+    </tbody>
+  </table></div>
+</div>
+</section>
+
+<section class="band alt" id="code">
+<div class="wrap">
+  <h2>程式碼地圖</h2>
+  <div class="cols">
+    <div>
+      <h3>後端 api/src/main/java/com/example/scormsite/</h3>
+      <div class="scroll"><table>
+        <tbody>
+          <tr><td><code>scorm/ScormApiController</code></td><td>所有 <code>/api/*</code></td></tr>
+          <tr><td><code>scorm/ContentController</code></td><td><code>/scorm-content</code>：驗證憑證、Range、304</td></tr>
+          <tr><td><code>scorm/PackageService</code></td><td>上傳（zip 檢查、解析、放 MinIO）、列表、刪除</td></tr>
+          <tr><td><code>scorm/ManifestParser</code></td><td>imsmanifest.xml：版本、單元、進入頁、及格分數</td></tr>
+          <tr><td><code>scorm/AttemptService</code></td><td>開始學習（初始 cmi）、回存、簽發播放憑證</td></tr>
+          <tr><td><code>scorm/PlayTokens</code></td><td>播放憑證的簽發與驗證</td></tr>
+          <tr><td><code>scorm/PackageStorage</code></td><td>MinIO 的 key、Content-Type、刪除</td></tr>
+          <tr><td><code>scorm/SafePath</code>、<code>Views</code></td><td>路徑檢查；API 回傳的資料結構</td></tr>
+          <tr><td><code>config/*</code></td><td>設定（<code>app.*</code>）、S3 用戶端、Swagger</td></tr>
+          <tr><td><code>web/Learner</code></td><td>目前學員（暫用 cookie）</td></tr>
+          <tr><td><code>web/SameOriginFilter</code></td><td>擋跨站的寫入請求</td></tr>
+          <tr><td><code>web/ApiException*</code></td><td>ProblemDetail 錯誤</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>前端 web/</h3>
+      <div class="scroll"><table>
+        <tbody>
+          <tr><td><code>next.config.ts</code></td><td>rewrites 白名單</td></tr>
+          <tr><td><code>app/play/[id]/Player.tsx</code></td><td>播放器：scorm-again、憑證更新、回存、結束畫面</td></tr>
+          <tr><td><code>app/api/packages/route.ts</code></td><td>列表與串流上傳的轉送</td></tr>
+          <tr><td><code>app/api/attempts/[attemptId]/play-token/route.ts</code></td><td>播放憑證 → HttpOnly cookie</td></tr>
+          <tr><td><code>app/page.tsx</code>、<code>UploadForm.tsx</code>、<code>DeleteButton.tsx</code></td><td>課程列表、上傳、刪除</td></tr>
+          <tr><td><code>app/actions.ts</code></td><td>切換學員（Server Action）</td></tr>
+          <tr><td><code>lib/api.ts</code></td><td>伺服器端呼叫後端；cookie 名稱</td></tr>
+        </tbody>
+      </table></div>
+      <h3>其他</h3>
+      <div class="scroll"><table>
+        <tbody>
+          <tr><td><code>db/schema.sql</code>、<code>grants.sql</code></td><td>資料表與權限</td></tr>
+          <tr><td><code>samples/build.py</code>、<code>sco.js</code></td><td>產生測試用的 1.2 / 2004 套件</td></tr>
+          <tr><td><code>scripts/mvn.sh</code></td><td>在 Docker 裡跑 Maven（不用裝 JDK）</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="dev">
+<div class="wrap">
+  <h2>開發與測試</h2>
+  <div class="cols">
+    <div>
+      <h3>常用指令</h3>
+<pre>cp .env.example .env            # 第一次：改密碼、產生 PLAY_TOKEN_SECRET
+docker compose up -d --build    # 全部啟動
+docker compose up -d --build api   # 只重建後端
+docker compose up -d --build web   # 只重建前端
+scripts/mvn.sh test             # 後端單元測試
+python3 -I samples/build.py     # 產生 samples/dist/*.zip
+docker compose down -v          # 清掉全部資料（改 schema 後）</pre>
+    </div>
+    <div>
+      <h3>測試現況</h3>
+      <ul>
+        <li>自動測試只有 15 個單元測試：manifest 解析 8 個、播放憑證 7 個。</li>
+        <li>上傳、播放、回存、存取控制都是手動驗證，紀錄在 README 的「已驗證」。</li>
+        <li class="warn">沒有整合測試、E2E、CI。改上傳或播放流程後，要自己用兩個範例套件走一遍。</li>
+        <li>試過的課程：自製的 1.2 / 2004 範例、Rustici 的 Golf Explained（1.2）。還沒試過 Storyline、iSpring、Captivate 產生的課程。</li>
+        <li>API 文件：http://localhost:8081/swagger-ui.html（Try it out 可以直接用）。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="notes">
+<div class="wrap">
+  <h2>完整注意事項</h2>
+  <div class="cols">
+    <div>
+      <h3>Next.js</h3>
+      <ul>
+        <li>呼叫後端有三條路：Server Components（<code>lib/api.ts</code>）、route handlers（<code>app/api/**</code>）、rewrites（瀏覽器）。<span class="warn">接 Keycloak 後 rewrites 帶不了 access token</span>，白名單裡的 API 可能要改成 route handler；<code>/scorm-content</code> 靠播放憑證，不受影響。</li>
+        <li>接 Keycloak 要換的地方：後端 <code>Learner.java</code>；前端 <code>lib/api.ts</code>、<code>app/api/packages/route.ts</code>、<code>app/api/attempts/[attemptId]/play-token/route.ts</code>。</li>
+        <li>cookie 不分 port：在 localhost:3000 選的學員，localhost:8081 的 Swagger 也會帶上。</li>
+        <li>播放頁的即時狀態以單元 id 區分；改這裡時要確認切換單元後，舊單元的狀態不會套到新單元。</li>
+        <li>切換學員用 Server Action 設 cookie，播放器以學員為 key 重新建立。</li>
+      </ul>
+      <h3>SCORM 執行期</h3>
+      <ul>
+        <li>初始 cmi 會拿掉 <code>exit</code>、<code>session_time</code>（只能寫的欄位，scorm-again 載入時會出錯），並補上學員、<code>entry</code>、<code>credit</code>、<code>mode</code>、manifest 的及格分數等。</li>
+        <li><code>entry</code>：第一次是 <code>ab-initio</code>；上次 <code>exit=suspend</code> 才是 <code>resume</code>。</li>
+        <li>完成的判斷：1.2 是 <code>lesson_status</code> 為 completed 或 passed；2004 是 <code>completion_status</code> 為 completed 且 <code>success_status</code> 不是 failed。後端（<code>AttemptService</code>）與播放頁（<code>Player.tsx</code>，即時顯示用）各寫了一次，改的時候兩邊一起改。</li>
+        <li>播放頁收到 <code>LMSFinish</code> / <code>Terminate</code> 事件就收起課程、顯示結束畫面。切換單元或離開頁面時課程也會呼叫，那時單元或重開次數已經變了，所以用「單元:重開次數」判斷是不是目前這一次。</li>
+        <li>不支援 2004 的 sequencing 與 <code>adl.nav.request</code>；單元照 manifest 的順序，由學員自己點。</li>
+        <li>有些課程（例如 Rustici 範例）接續播放時用 <code>confirm()</code>，自動化瀏覽器測不到這一步。</li>
+      </ul>
+      <h3>部署</h3>
+      <ul>
+        <li>ingress：<code>/scorm-content/</code> 可以直接導到後端；<code>/api/</code> 一定要經過 Next.js。</li>
+        <li>ingress 要帶 <code>X-Forwarded-Proto: https</code>，播放憑證的 cookie 才會加 <code>Secure</code>。上傳大小上限要配合 <code>UPLOAD_MAX_SIZE</code>。</li>
+        <li>後端除了上傳中的暫存檔外沒有狀態，可以跑多台（同一把 <code>PLAY_TOKEN_SECRET</code>）。</li>
+        <li>從舊版升級：舊版的課程檔案回應是 <code>max-age=3600</code>，升級後 1 小時內，瀏覽器可能直接用舊快取，不經過權限檢查。</li>
+      </ul>
+    </div>
+    <div>
+      <h3>後端</h3>
+      <ul>
+        <li>錯誤一律 ProblemDetail（RFC 9457），<code>detail</code> 是中文；丟 <code>ApiException.notFound / badRequest / badPackage / forbidden</code>。</li>
+        <li><code>SameOriginFilter</code> 只看 <code>Sec-Fetch-Site</code> 擋瀏覽器的跨站寫入；沒帶這個標頭的請求（curl、伺服器端）會放行。它不是身分驗證。</li>
+        <li>上傳檢查：zip slip、最多 20,000 個檔案、解壓後最多 4 GB、XML 關 DTD 與外部實體。<span class="warn">檔名的 MS950 備援還沒拿實際檔案測過。</span></li>
+        <li>上傳是同步處理；大套件要改成背景處理。</li>
+        <li>回存上限 1 MB（<code>app.max-commit-bytes</code>）。</li>
+        <li>springdoc 的坑：Jackson 3 的 <code>ObjectNode</code> 會被畫成 string，要用 <code>@Schema(implementation = Map.class)</code>；OpenAPI 3.1 下 <code>$ref</code> 加 <code>nullable</code> 會產生不合法的定義；錯誤回應的格式由 <code>OpenApiConfig</code> 的 customizer 統一補上。</li>
+      </ul>
+      <h3>資料庫</h3>
+      <ul>
+        <li>時間一律 UTC，畫面用 Asia/Taipei 顯示。</li>
+        <li><code>cmi</code> 整包存成 JSON（LONGTEXT + <code>JSON_VALID</code>）；查詢用拆出來的狀態、分數、時間欄位。</li>
+        <li><code>total_time</code> 照課程格式存：1.2 是 <code>HH:MM:SS</code>，2004 是 ISO 8601（如 <code>PT15.22S</code>），加總前要先換算。</li>
+      </ul>
+      <h3>MinIO</h3>
+      <ul>
+        <li>本機 bucket 由後端啟動時建立；正式環境 <code>S3_CREATE_BUCKET=false</code>，bucket 由 DevOps 建，用專用 access key。</li>
+        <li>刪除課程會把 <code>packages/{id}/</code> 底下全部刪掉（分頁列出，每批 1,000 個）。</li>
+      </ul>
+      <h3>播放憑證</h3>
+      <ul>
+        <li>換 <code>PLAY_TOKEN_SECRET</code> 後，播放中的憑證全部失效；播放頁 5 分鐘內會自動換新的。</li>
+        <li>憑證簽章用字串比對：base64 最後一個字元有沒用到的 bit，比 bytes 的話同一張憑證會有好幾種寫法都通過。</li>
+        <li>權限檢查放在簽發憑證時；權限被拿掉後，最慢 30 分鐘才讀不到課程檔案。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="todo">
+<div class="wrap">
+  <h2>還沒做</h2>
+  <div class="cols">
+    <ul>
+      <li>接 Keycloak；決定誰能上傳、刪除課程（Keycloak 不放角色，資料要從別的系統來）。</li>
+      <li>課程對象（誰能上這門課）：加在 <code>AttemptService.playToken</code>。</li>
+      <li>重新學習與歷次紀錄；刪除課程改成封存；課程版本更新時保留舊紀錄。</li>
+    </ul>
+    <ul>
+      <li>SCORM 2004 sequencing（盤點課程後確定需要再做）。</li>
+      <li>大套件的上傳改成背景處理。</li>
+      <li>整合測試（Testcontainers：MariaDB、MinIO）、E2E（Playwright）、CI；k8s 部署設定。</li>
+    </ul>
+  </div>
+  <footer>這份文件在 <code>docs/architecture.html</code>，跟程式碼一起改。</footer>
+</div>
+</section>
+
+</body>
+</html>
