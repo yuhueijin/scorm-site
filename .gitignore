@@ -1,0 +1,8 @@
+.env
+api/target/
+web/node_modules/
+web/.next/
+samples/dist/
+.DS_Store
+web/tsconfig.tsbuildinfo
+web/next-env.d.ts

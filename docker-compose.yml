@@ -1,0 +1,75 @@
+# SCORM 上傳與播放網站（本機開發用）
+#
+#   cp .env.example .env    # 第一次：填好密碼
+#   docker compose up -d --build
+#
+#   http://localhost:3000   網站（Next.js；/api 與 /scorm-content 由它轉給後端）
+#   http://localhost:9101   MinIO 管理介面（帳密在 .env）
+#   127.0.0.1:3309          MariaDB（帳號 scorm_app，只有 DML 權限）
+#   http://localhost:8081   後端（只給除錯；瀏覽器平常不直接連）
+name: scorm-site
+
+services:
+  db:
+    image: mariadb:12.3.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?在 .env 設定}
+      MARIADB_DATABASE: scorm
+      MARIADB_USER: scorm_app
+      MARIADB_PASSWORD: ${DB_PASSWORD:?在 .env 設定}
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF", "--character-set-server=utf8mb4",
+              "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./db/grants.sql:/docker-entrypoint-initdb.d/20-grants.sql:ro
+    ports: ["127.0.0.1:3309:3306"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+    mem_limit: 512m
+
+  # MinIO 官方已不在 Docker Hub 提供映像檔，本機先用 Bitnami 的舊版；正式環境接公司的 MinIO
+  minio:
+    image: bitnamilegacy/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?在 .env 設定}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?在 .env 設定}
+      MINIO_DEFAULT_BUCKETS: scorm
+    volumes:
+      - minio-data:/bitnami/minio/data
+    ports: ["127.0.0.1:9101:9001"]
+    mem_limit: 384m
+
+  api:
+    build: ./api
+    environment:
+      DB_URL: jdbc:mariadb://db:3306/scorm
+      DB_USER: scorm_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: scorm
+    ports: ["127.0.0.1:8081:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+      minio: { condition: service_started }
+    restart: on-failure
+    mem_limit: 768m
+
+  web:
+    build:
+      context: ./web
+      args:
+        API_URL: http://api:8080
+    environment:
+      API_URL: http://api:8080
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+    mem_limit: 512m
+
+volumes:
+  db-data:
+  minio-data:
