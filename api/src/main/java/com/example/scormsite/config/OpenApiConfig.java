@@ -15,6 +15,8 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
 
 /**
@@ -31,6 +33,8 @@ public class OpenApiConfig {
     public static final String TAG_PACKAGES = "課程";
     public static final String TAG_LEARNING = "學習";
     public static final String TAG_CONTENT = "課程檔案";
+    public static final String TAG_USER = "使用者";
+    private static final String BEARER = "bearer";
 
     private static final String PROBLEM = "ProblemDetail";
 
@@ -43,7 +47,9 @@ public class OpenApiConfig {
                         .description("""
                                 上傳 SCORM 1.2 / 2004 的 zip、播放課程、記錄每個學員的學習進度。
 
-                                - **學員身分**：還沒接登入，暫時用 cookie `learner` 指定（英數字與 `._@-`，最多 64 字），沒帶就是 `demo`。
+                                - **登入**：`AUTH_ENABLED=true` 時，`/api/**` 要帶 OIDC（Keycloak）的 access token：\
+                                `Authorization: Bearer …`（右上角 Authorize 可以貼 token），學員代號取自 token 的 claim（`AUTH_LEARNER_CLAIM`）。\
+                                關閉時用 cookie `learner` 指定學員（英數字與 `._@-`，最多 64 字），沒帶就是 `demo`。
                                 - **錯誤**：一律回 ProblemDetail（RFC 9457，`application/problem+json`），`detail` 是中文說明。
                                 - **跨站請求**：POST、DELETE 的 `Sec-Fetch-Site` 不是 `same-origin` 或 `none` 時回 403。在這個頁面按 Try it out 是同網域，可以直接用。
                                 - **播放流程**：`GET /api/scos/{scoId}/attempt` 取得初始 cmi → \
@@ -54,7 +60,11 @@ public class OpenApiConfig {
                 .tags(List.of(
                         new Tag().name(TAG_PACKAGES).description("上傳、列出、刪除 SCORM 套件"),
                         new Tag().name(TAG_LEARNING).description("開始學習與進度回存（給播放頁的 scorm-again 用）"),
-                        new Tag().name(TAG_CONTENT).description("課程裡的 HTML、圖片、影音等檔案")));
+                        new Tag().name(TAG_CONTENT).description("課程裡的 HTML、圖片、影音等檔案"),
+                        new Tag().name(TAG_USER).description("目前登入的人")))
+                .components(new Components().addSecuritySchemes(BEARER, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")
+                        .description("OIDC（Keycloak）的 access token；登入關閉（AUTH_ENABLED=false）時不需要")));
     }
 
     /**
@@ -70,7 +80,10 @@ public class OpenApiConfig {
                 api.setComponents(new Components());
             }
             api.getComponents().addSchemas(PROBLEM, problemSchema());
-            api.getPaths().values().forEach(path -> path.readOperations().forEach(op -> {
+            api.getPaths().forEach((url, path) -> path.readOperations().forEach(op -> {
+                if (url.startsWith("/api/")) {
+                    op.addSecurityItem(new SecurityRequirement().addList(BEARER));
+                }
                 if (op.getResponses() == null) {
                     return;
                 }

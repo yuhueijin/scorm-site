@@ -51,6 +51,16 @@ export type Launch = {
   cmi: Record<string, unknown>;
 };
 
+/** 目前的使用者（GET /api/me）。 */
+export type Me = {
+  learnerId: string;
+  name: string;
+  /** 能不能上傳、刪除課程 */
+  canManage: boolean;
+  /** 後端有沒有開啟登入驗證 */
+  authEnabled: boolean;
+};
+
 /** 後端錯誤是 ProblemDetail（RFC 9457）；取出給使用者看的說明。 */
 export async function problemMessage(res: Response): Promise<string> {
   try {

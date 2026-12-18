@@ -73,10 +73,10 @@ footer{font-size:14px;color:var(--muted)}
 <div class="wrap">
   <h1>SCORM 網站技術架構</h1>
   <p class="lead">給接手開發的人：系統由哪幾塊組成、資料怎麼流、用了哪些套件，以及哪些地方一改就壞。</p>
-  <p class="meta">對應 2026-12-18 的版本（含課程檔案存取控制）。程式碼：<a href="https://github.com/yuhueijin/scorm-site">github.com/yuhueijin/scorm-site</a>。本機啟動與 API 細節見 README 與 Swagger UI（http://localhost:8081/swagger-ui.html）。</p>
+  <p class="meta">對應 2026-12-19 的版本（含登入與課程檔案存取控制）。程式碼：<a href="https://github.com/yuhueijin/scorm-site">github.com/yuhueijin/scorm-site</a>。本機啟動與 API 細節見 README 與 Swagger UI（http://localhost:8081/swagger-ui.html）。</p>
 
   <figure class="fig">
-  <svg class="dg" viewBox="0 0 1000 440" role="img" aria-label="系統組成：瀏覽器只連 Next.js；Next.js 用頁面、route handler 與白名單 rewrites 呼叫 Spring Boot；Spring Boot 讀寫 MariaDB 與 MinIO。課程 iframe 與播放頁同網域，往上層找 SCORM API。">
+  <svg class="dg" viewBox="0 0 1000 530" role="img" aria-label="系統組成：瀏覽器只連 Next.js 與 Keycloak 的登入頁；Next.js 帶 access token 呼叫 Spring Boot，只有課程檔案用 rewrites；Spring Boot 驗 token、讀寫 MariaDB 與 MinIO。課程 iframe 與播放頁同網域，往上層找 SCORM API。">
     <defs><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker></defs>
     <!-- 瀏覽器 -->
     <rect class="z" x="10" y="20" width="240" height="400" rx="10"/>
@@ -102,25 +102,22 @@ footer{font-size:14px;color:var(--muted)}
     <rect x="320" y="66" width="200" height="74" rx="6"/>
     <text class="b c" x="420" y="90">頁面（Server Components）</text>
     <text class="c" x="420" y="112">伺服器端呼叫後端</text>
-    <text class="c m" x="420" y="130">帶 learner cookie</text>
+    <text class="c m" x="420" y="130">proxy.ts 檢查登入、換 token</text>
     <rect x="320" y="156" width="200" height="80" rx="6"/>
-    <text class="b c" x="420" y="180">Route handlers</text>
-    <text class="c" x="420" y="202">/api/packages（串流上傳）</text>
-    <text class="c" x="420" y="222">…/play-token → 設 cookie</text>
+    <text class="b c" x="420" y="180">Route handlers（/api/*）</text>
+    <text class="c" x="420" y="202">加 access token 轉給後端</text>
+    <text class="c" x="420" y="222">上傳串流、憑證設 cookie</text>
     <rect class="x" x="320" y="252" width="200" height="146" rx="6"/>
-    <text class="a c" x="420" y="276">Rewrites（白名單）</text>
-    <text class="c" x="420" y="300">刪除課程</text>
-    <text class="c" x="420" y="320">開始學習、進度回存</text>
-    <text class="c" x="420" y="340">/scorm-content/*</text>
-    <text class="c m" x="420" y="368">其他 /api/* 一律不轉</text>
-    <text class="c m" x="420" y="386">（不能改成 /api/:path*）</text>
+    <text class="a c" x="420" y="276">Rewrites</text>
+    <text class="c" x="420" y="300">只有 /scorm-content/*</text>
+    <text class="c" x="420" y="320">（課程檔案）</text>
+    <text class="c m" x="420" y="368">/api 不能用 rewrites</text>
+    <text class="c m" x="420" y="386">（帶不了 token）</text>
     <!-- 瀏覽器 → Next.js -->
     <line x1="230" y1="100" x2="318" y2="100" marker-end="url(#h1)"/>
     <text class="c" x="274" y="92">頁面</text>
-    <line x1="230" y1="170" x2="318" y2="190" marker-end="url(#h1)"/>
-    <text class="c" x="274" y="164">上傳、憑證</text>
-    <line x1="230" y1="214" x2="318" y2="300" marker-end="url(#h1)"/>
-    <text class="c" x="262" y="262">API</text>
+    <line x1="230" y1="180" x2="318" y2="192" marker-end="url(#h1)"/>
+    <text class="c" x="274" y="172">API</text>
     <line x1="230" y1="340" x2="318" y2="340" marker-end="url(#h1)"/>
     <text class="c" x="274" y="332">課程檔案</text>
     <!-- Spring Boot -->
@@ -132,20 +129,19 @@ footer{font-size:14px;color:var(--muted)}
     <text class="c" x="700" y="120">ScormApiController</text>
     <text class="c m" x="700" y="140">Package / AttemptService</text>
     <rect x="605" y="168" width="190" height="60" rx="6"/>
-    <text class="b c" x="700" y="192">PlayTokens</text>
-    <text class="c" x="700" y="214">HMAC 簽發與驗證</text>
+    <text class="b c" x="700" y="192">SecurityConfig</text>
+    <text class="c" x="700" y="214">驗 access token（JWT）</text>
     <rect x="605" y="242" width="190" height="90" rx="6"/>
     <text class="b c" x="700" y="266">課程檔案</text>
     <text class="c" x="700" y="288">ContentController</text>
-    <text class="c m" x="700" y="308">驗證憑證、Range、304</text>
+    <text class="c m" x="700" y="308">驗播放憑證、Range、304</text>
     <rect x="605" y="346" width="190" height="56" rx="6"/>
     <text class="b c" x="700" y="370">Swagger UI</text>
     <text class="c m" x="700" y="390">/swagger-ui.html</text>
     <!-- Next.js → Spring Boot -->
-    <text class="c m" x="565" y="62">HTTP</text>
+    <text class="c m" x="565" y="62">Bearer</text>
     <line x1="520" y1="100" x2="603" y2="100" marker-end="url(#h1)"/>
     <line x1="520" y1="196" x2="603" y2="130" marker-end="url(#h1)"/>
-    <line x1="520" y1="300" x2="603" y2="144" marker-end="url(#h1)"/>
     <line x1="520" y1="340" x2="603" y2="300" marker-end="url(#h1)"/>
     <!-- 資料 -->
     <rect class="z" x="860" y="66" width="130" height="134" rx="10"/>
@@ -164,12 +160,22 @@ footer{font-size:14px;color:var(--muted)}
     <line x1="795" y1="110" x2="858" y2="110" marker-end="url(#h1)"/>
     <line x1="795" y1="140" x2="858" y2="270" marker-end="url(#h1)"/>
     <line x1="795" y1="300" x2="858" y2="300" marker-end="url(#h1)"/>
+    <!-- Keycloak -->
+    <rect class="z" x="300" y="452" width="510" height="64" rx="10"/>
+    <text class="t c" x="555" y="478">Keycloak（OIDC，只驗證身分）</text>
+    <text class="c m" x="555" y="500">本機測試：docker compose --profile keycloak，http://localhost:8180</text>
+    <path d="M130,420 V484 H298" marker-end="url(#h1)"/>
+    <text x="140" y="476">登入頁（帳號密碼）</text>
+    <line x1="420" y1="420" x2="420" y2="450" marker-end="url(#h1)"/>
+    <text x="428" y="440">code 換 token、refresh</text>
+    <line x1="700" y1="420" x2="700" y2="450" marker-end="url(#h1)"/>
+    <text x="708" y="440">公鑰（第一次驗 token 時）</text>
   </svg>
-  <figcaption>瀏覽器只連 Next.js（:3000）。Next.js 用三種方式呼叫後端：頁面在伺服器端呼叫、route handler 轉送上傳與播放憑證、白名單 rewrites 轉送瀏覽器的三支 API 與課程檔案。粉紅色框是最容易被改壞的地方。</figcaption>
+  <figcaption>瀏覽器只連 Next.js（:3000），登入時才到 Keycloak 的登入頁。Next.js 在伺服器端呼叫後端，一律帶 access token：頁面先經過 proxy.ts 檢查登入，瀏覽器的 API 由 route handler 轉送；只有課程檔案用 rewrites，靠播放憑證。粉紅色框是最容易被改壞的地方。</figcaption>
   </figure>
 
   <nav class="nav" aria-label="章節">
-    <a href="#must">必讀注意事項</a><a href="#play">播放流程</a><a href="#access">存取控制</a><a href="#commit">進度回存</a><a href="#upload">上傳流程</a><a href="#data">資料模型</a><a href="#packages">使用的套件</a><a href="#run">服務與設定</a><a href="#code">程式碼地圖</a><a href="#dev">開發與測試</a><a href="#notes">完整注意事項</a><a href="#todo">還沒做</a>
+    <a href="#must">必讀注意事項</a><a href="#play">播放流程</a><a href="#login">登入</a><a href="#access">存取控制</a><a href="#commit">進度回存</a><a href="#upload">上傳流程</a><a href="#data">資料模型</a><a href="#packages">使用的套件</a><a href="#run">服務與設定</a><a href="#code">程式碼地圖</a><a href="#dev">開發與測試</a><a href="#notes">完整注意事項</a><a href="#todo">還沒做</a>
   </nav>
 </div>
 </header>
@@ -185,14 +191,14 @@ footer{font-size:14px;color:var(--muted)}
       <div class="where">next.config.ts、ContentController.java</div>
     </div>
     <div class="card">
-      <h3>rewrites 是白名單，不要改回 /api/:path*</h3>
-      <p>陣列形式的 rewrites 比動態路由先比對。改成 <code>/api/:path*</code> 會蓋掉 <code>app/api/attempts/[attemptId]/play-token/route.ts</code>，播放憑證直接出現在回應裡，課程的 JavaScript 也拿得到。新增瀏覽器要呼叫的 API 時，逐一加進白名單。正式環境的 ingress 也只能把 <code>/scorm-content/</code> 直接導到後端。</p>
-      <div class="where">web/next.config.ts</div>
+      <h3>/api 只能用 route handler，不能用 rewrites</h3>
+      <p>瀏覽器呼叫的 API 都由 <code>app/api/**/route.ts</code> 轉送，它們加上 access token。rewrites 帶不了 token；而且陣列形式的 rewrites 比動態路由先比對，加了 <code>/api/:path*</code> 會蓋掉 route handler，播放憑證會直接出現在回應裡。正式環境的 ingress 也只能把 <code>/scorm-content/</code> 直接導到後端。</p>
+      <div class="where">web/next.config.ts、web/lib/backend.ts</div>
     </div>
     <div class="card">
-      <h3>上傳不能走 rewrites</h3>
-      <p>Next.js 16.5 轉送 rewrites 時把請求內容讀進記憶體，超過 10 MB 就截斷，後端等到逾時。上傳由 route handler 串流轉送（fetch 加 <code>duplex: "half"</code>），實測 80 MB 約 3 秒。</p>
-      <div class="where">web/app/api/packages/route.ts</div>
+      <h3>上傳不能走 rewrites，也不能經過 proxy.ts</h3>
+      <p>Next.js 16.5 轉送 rewrites 時把請求內容讀進記憶體，超過 10 MB 就截斷，後端等到逾時。上傳由 route handler 串流轉送（fetch 加 <code>duplex: "half"</code>），實測 80 MB 約 3 秒。<code>proxy.ts</code> 也會把請求內容讀進記憶體（<code>proxyClientMaxBodySize</code>），所以它的 matcher 排除 <code>/api</code>。</p>
+      <div class="where">web/app/api/packages/route.ts、web/proxy.ts</div>
     </div>
     <div class="card">
       <h3>scorm-again 的設定都有原因</h3>
@@ -215,9 +221,9 @@ footer{font-size:14px;color:var(--muted)}
       <div class="where">db/schema.sql、db/grants.sql</div>
     </div>
     <div class="card">
-      <h3>登入還是暫時的</h3>
-      <p>學員身分是 cookie <code>learner</code>，可以隨便改：任何人都能上傳、刪除課程，也能用別人的身分取得播放憑證。刪除課程會連同所有學員的學習紀錄一起刪（ON DELETE CASCADE）。接 Keycloak 時要換的地方見「完整注意事項」。</p>
-      <div class="where">web/Learner.java、web/lib/api.ts</div>
+      <h3>登入可以整個關掉，但前後端要一致</h3>
+      <p><code>AUTH_ENABLED=false</code> 時不連 Keycloak，學員身分是可以隨便改的 cookie <code>learner</code>，只能在測試階段用。前後端的開關要一樣（compose 用同一個變數），不一致時頁面會報錯。兩種模式的學員代號來源不同（cookie 的 E001 與 token 的 e001 是不同人），切換後進度不會接上。</p>
+      <div class="where">SecurityConfig.java、web/Learner.java、web/lib/auth/config.ts</div>
     </div>
   </div>
 </div>
@@ -245,7 +251,7 @@ footer{font-size:14px;color:var(--muted)}
     <!-- ① -->
     <line x1="260" y1="96" x2="628" y2="96" marker-end="url(#h2)"/>
     <text x="268" y="90">① GET /api/scos/{id}/attempt</text>
-    <text class="m" x="446" y="110">rewrite</text>
+    <text class="m" x="446" y="110">route handler 加 token</text>
     <line x1="630" y1="118" x2="838" y2="118" marker-end="url(#h2)"/>
     <text x="638" y="112">建立或讀出學習紀錄</text>
     <line class="d" x1="630" y1="142" x2="262" y2="142" marker-end="url(#h2)"/>
@@ -279,7 +285,7 @@ footer{font-size:14px;color:var(--muted)}
     <!-- ⑦ -->
     <line x1="260" y1="518" x2="628" y2="518" marker-end="url(#h2)"/>
     <text x="268" y="512">⑦ POST …/commit {seq, kind, cmi}</text>
-    <text class="m" x="446" y="532">rewrite</text>
+    <text class="m" x="446" y="532">route handler 加 token</text>
     <line x1="630" y1="540" x2="838" y2="540" marker-end="url(#h2)"/>
     <text x="638" y="534">seq 比較大才更新</text>
     <!-- ⑧ -->
@@ -298,7 +304,74 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band alt" id="access">
+<section class="band alt" id="login">
+<div class="wrap">
+  <h2>登入（OIDC）：瀏覽器拿不到任何 token</h2>
+  <p>Next.js 是 OIDC 的 confidential client（openid-client），在伺服器端換 token，加密後存在 HttpOnly cookie。後端（Spring Security）只驗 access token。Keycloak 只負責驗證身分，不放角色。</p>
+  <figure class="fig">
+  <svg class="dg" viewBox="0 0 940 600" role="img" aria-label="登入流程：沒登入的頁面請求被導到 Keycloak 登入；Keycloak 帶 code 回到 Next.js，Next.js 用 code、PKCE verifier 與 client secret 換 token，加密存進 cookie；之後 Next.js 帶 Bearer token 呼叫後端，後端用 Keycloak 的公鑰驗證；token 快到期時用 refresh token 換新的；登出時結束 Keycloak 的 session。">
+    <defs><marker id="h7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker></defs>
+    <rect class="z" x="5" y="14" width="150" height="40" rx="6"/><text class="b c" x="80" y="39">瀏覽器</text>
+    <rect class="z" x="215" y="14" width="170" height="40" rx="6"/><text class="b c" x="300" y="39">Next.js（proxy、/auth）</text>
+    <rect class="z" x="465" y="14" width="150" height="40" rx="6"/><text class="b c" x="540" y="39">Keycloak</text>
+    <rect class="z" x="705" y="14" width="150" height="40" rx="6"/><text class="b c" x="780" y="39">Spring Boot</text>
+    <line class="ll" x1="80" y1="54" x2="80" y2="590"/>
+    <line class="ll" x1="300" y1="54" x2="300" y2="590"/>
+    <line class="ll" x1="540" y1="54" x2="540" y2="590"/>
+    <line class="ll" x1="780" y1="54" x2="780" y2="590"/>
+    <line x1="80" y1="92" x2="298" y2="92" marker-end="url(#h7)"/>
+    <text x="88" y="86">① GET /play/6（沒登入）</text>
+    <line class="d" x1="300" y1="116" x2="82" y2="116" marker-end="url(#h7)"/>
+    <text x="88" y="110">302 /auth/login → 302 Keycloak</text>
+    <text class="m" x="308" y="116">state、nonce、PKCE 加密存 cookie</text>
+    <line x1="80" y1="150" x2="538" y2="150" marker-end="url(#h7)"/>
+    <text x="88" y="144">② 登入頁：輸入帳號密碼</text>
+    <line class="d" x1="540" y1="176" x2="82" y2="176" marker-end="url(#h7)"/>
+    <text x="88" y="170">302 /auth/callback?code=…</text>
+    <line x1="80" y1="210" x2="298" y2="210" marker-end="url(#h7)"/>
+    <text x="88" y="204">③ GET /auth/callback</text>
+    <line x1="300" y1="240" x2="538" y2="240" marker-end="url(#h7)"/>
+    <text x="308" y="234">④ code + verifier + secret</text>
+    <line class="d" x1="540" y1="264" x2="302" y2="264" marker-end="url(#h7)"/>
+    <text x="308" y="258">access、refresh、ID token</text>
+    <line class="d ax" x1="300" y1="296" x2="82" y2="296" marker-end="url(#h7)"/>
+    <text class="a" x="88" y="290">Set-Cookie scorm_session.0、.1</text>
+    <text class="m" x="88" y="312">加密（JWE）、HttpOnly、SameSite=Lax</text>
+    <line x1="80" y1="350" x2="298" y2="350" marker-end="url(#h7)"/>
+    <text x="88" y="344">⑤ 頁面、API（帶 cookie）</text>
+    <line x1="300" y1="374" x2="778" y2="374" marker-end="url(#h7)"/>
+    <text x="308" y="368">Authorization: Bearer &lt;access token&gt;</text>
+    <line class="d" x1="780" y1="404" x2="542" y2="404" marker-end="url(#h7)"/>
+    <text x="548" y="398">第一次才讀 OIDC 設定與公鑰</text>
+    <text class="m" x="548" y="422">驗簽章、iss、exp、aud；學員代號 = claim</text>
+    <line x1="300" y1="462" x2="538" y2="462" marker-end="url(#h7)"/>
+    <text x="308" y="456">⑥ 剩不到 60 秒：refresh</text>
+    <line class="d" x1="540" y1="486" x2="302" y2="486" marker-end="url(#h7)"/>
+    <text x="308" y="480">新的 token → 更新 cookie</text>
+    <line x1="80" y1="530" x2="298" y2="530" marker-end="url(#h7)"/>
+    <text x="88" y="524">⑦ POST /auth/logout</text>
+    <line x1="300" y1="556" x2="538" y2="556" marker-end="url(#h7)"/>
+    <text x="308" y="550">結束 SSO session</text>
+    <line class="d" x1="540" y1="580" x2="82" y2="580" marker-end="url(#h7)"/>
+    <text x="88" y="574">回到 /auth/logged-out</text>
+  </svg>
+  <figcaption>⑥ 由 proxy.ts（頁面）或 route handler（API）做，Server Component 不能寫 cookie。session cookie 加密後約 4–5 KB，超過單一 cookie 的上限，所以切成好幾塊；不需要 Redis 之類的 session 儲存，Next.js 可以跑多台（<code>AUTH_SESSION_SECRET</code> 要同一把）。</figcaption>
+  </figure>
+  <h3>Keycloak 接不上時</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>狀況</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td><code>AUTH_ENABLED=false</code></td><td>完全不連 Keycloak，用「學員」欄位切換身分</td></tr>
+      <tr><td>開啟登入，Keycloak 連不上</td><td>網站顯示「登入服務暫時連不上」的頁面。每次開始登入都重新讀 OIDC 設定（最多等 5 秒），確認連得上才導過去；Keycloak 恢復後不用重開服務</td></tr>
+      <tr><td>後端啟動時 Keycloak 連不上</td><td>照常啟動；第一次驗 token 時才讀設定與公鑰，讀不到回 503，下一個請求再試</td></tr>
+      <tr><td>已登入，Keycloak 中途掛掉</td><td>access token 過期前照常使用（公鑰已快取）；要換 token 時才導到上面的頁面</td></tr>
+      <tr><td>設定不完整、前後端開關不一致</td><td>頁面顯示缺了什麼或不一致，不會繼續</td></tr>
+    </tbody>
+  </table></div>
+</div>
+</section>
+
+<section class="band" id="access">
 <div class="wrap">
   <h2>課程檔案的存取控制：只有網址讀不到</h2>
   <p>每次讀 <code>/scorm-content/{課程 id}/…</code> 都要帶這門課的播放憑證。憑證是 HMAC 簽章，不存資料庫，多台後端只要用同一把金鑰。</p>
@@ -374,7 +447,7 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band" id="commit">
+<section class="band alt" id="commit">
 <div class="wrap">
   <h2>進度回存：晚到的舊資料不能蓋掉新的</h2>
   <p>每次回存都帶遞增的 <code>seq</code>（從開始學習時的 <code>commitSeq</code> 往上編）。後端用一行條件式 UPDATE 擋掉較舊的那筆，並一樣回成功，課程不需要知道。</p>
@@ -403,7 +476,7 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band alt" id="upload">
+<section class="band" id="upload">
 <div class="wrap">
   <h2>上傳流程：檢查全過才寫入，失敗不留垃圾</h2>
   <figure class="fig">
@@ -450,7 +523,7 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band" id="data">
+<section class="band alt" id="data">
 <div class="wrap">
   <h2>資料模型：三張表，加一個 MinIO bucket</h2>
   <figure class="fig">
@@ -495,7 +568,7 @@ footer{font-size:14px;color:var(--muted)}
     <text class="c" x="629" y="72">1 : N</text>
     <text class="c a" x="465" y="282">兩條都是 ON DELETE CASCADE：刪課程＝刪所有人的學習紀錄</text>
   </svg>
-  <figcaption>時間一律存 UTC（<code>UTC_TIMESTAMP(3)</code>），畫面用 Asia/Taipei 顯示。每人每個單元只有一筆學習紀錄，重開會接著上次的進度；同時開兩個分頁靠 <code>INSERT IGNORE</code> 保證只建一筆。</figcaption>
+  <figcaption>時間一律存 UTC（<code>UTC_TIMESTAMP(3)</code>），畫面用 Asia/Taipei 顯示。學員代號（<code>learner_id</code>）登入時取自 token 的 claim，登入關閉時是 cookie 的值。每人每個單元只有一筆學習紀錄，重開會接著上次的進度；同時開兩個分頁靠 <code>INSERT IGNORE</code> 保證只建一筆。</figcaption>
   </figure>
   <h3>MinIO 的 key 規則（PackageStorage.java）</h3>
 <div class="scroll"><table>
@@ -508,7 +581,7 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band alt" id="packages">
+<section class="band" id="packages">
 <div class="wrap">
   <h2>使用的套件</h2>
   <p>版本取自 <code>api/pom.xml</code>、<code>web/package-lock.json</code> 與 Maven 解析出來的依賴。沒有用 ORM、UI 元件庫或 CSS 框架。</p>
@@ -524,6 +597,7 @@ footer{font-size:14px;color:var(--muted)}
       <tr><td>mariadb-java-client</td><td class="v">3.5.11</td><td>JDBC driver</td><td>runtime scope</td></tr>
       <tr><td>AWS SDK v2：s3（apache5-client）</td><td class="v">2.61.1</td><td>連 MinIO</td><td>排除 netty；path-style；checksum 設 <code>WHEN_REQUIRED</code>（SDK 2.30 起預設每個請求算 CRC，舊版 MinIO 不相容）</td></tr>
       <tr><td>springdoc-openapi-starter-webmvc-ui</td><td class="v">3.3.0</td><td>OpenAPI 3.1 + Swagger UI 5.36.0（swagger-core 3.0.0）</td><td>3.3.0 是對 Boot 4.2.0 建置的，升 Boot 要一起看</td></tr>
+      <tr><td>spring-boot-starter-security-oauth2-resource-server</td><td class="v">Boot 管理</td><td>驗 OIDC 的 access token：Spring Security 7.2.0、Nimbus JOSE JWT 10.9.1</td><td>Boot 4 的新名稱。預設的安全標頭整個關掉：X-Frame-Options 會擋掉課程 iframe，Cache-Control 會蓋掉課程檔案的 ETag / 304</td></tr>
       <tr><td>spring-boot-starter-test</td><td class="v">Boot 管理</td><td>JUnit 5、AssertJ</td><td>目前只有單元測試</td></tr>
       <tr><td>自己寫：ManifestParser</td><td class="v">—</td><td>解析 <code>imsmanifest.xml</code></td><td>用 JDK 內建 XML，關掉 DTD 與外部實體（防 XXE），不加依賴</td></tr>
     </tbody>
@@ -535,6 +609,8 @@ footer{font-size:14px;color:var(--muted)}
       <tr><td>next</td><td class="v">16.5.1</td><td>App Router、Turbopack、<code>output: "standalone"</code></td><td>rewrites 在 build 時寫死，<code>API_URL</code> 是 Docker build arg</td></tr>
       <tr><td>react、react-dom</td><td class="v">19.3.1</td><td>畫面</td><td>樣式只有 <code>app/globals.css</code></td></tr>
       <tr><td>scorm-again</td><td class="v">3.7.1</td><td>瀏覽器端的 SCORM 1.2 / 2004 API（MIT）</td><td>用動態 import：<code>scorm-again/scorm12</code>、<code>scorm-again/scorm2004</code></td></tr>
+      <tr><td>openid-client</td><td class="v">6.9.1</td><td>OIDC 登入：authorization code + PKCE、refresh、登出</td><td>只在伺服器端用（相依 oauth4webapi 3.8.9）；連 Keycloak 5 秒逾時</td></tr>
+      <tr><td>jose</td><td class="v">6.2.19</td><td>加密 session cookie（JWE，A256GCM）</td><td>跟 openid-client 用同一版</td></tr>
       <tr><td>typescript</td><td class="v">5.9.3</td><td>型別</td><td><code>next build</code> 會跑型別檢查</td></tr>
       <tr><td>@types/node、@types/react、@types/react-dom</td><td class="v">24.19.5、19.3.3、19.3.0</td><td>型別定義</td><td>—</td></tr>
     </tbody>
@@ -545,6 +621,7 @@ footer{font-size:14px;color:var(--muted)}
     <tbody>
       <tr><td>mariadb</td><td class="v">12.3.4</td><td>資料庫</td><td><code>schema.sql</code>、<code>grants.sql</code> 只在第一次建立 volume 時執行</td></tr>
       <tr><td>bitnamilegacy/minio</td><td class="v">latest</td><td>本機物件儲存</td><td class="warn">官方映像已不在 Docker Hub；沒有釘版本。正式環境用公司的 MinIO</td></tr>
+      <tr><td>quay.io/keycloak/keycloak</td><td class="v">26.8.1</td><td>本機測試用的 OIDC</td><td>只有 <code>--profile keycloak</code> 才啟動；資料不保留，每次重建都重新匯入 <code>keycloak/realm-scorm.json</code></td></tr>
       <tr><td>maven</td><td class="v">3.9-eclipse-temurin-21</td><td>建置後端、<code>scripts/mvn.sh</code></td><td>依賴快取：建置用 BuildKit cache mount，<code>mvn.sh</code> 用 volume <code>scorm-site-m2</code></td></tr>
       <tr><td>eclipse-temurin</td><td class="v">21-jre</td><td>執行後端</td><td>以 <code>app</code> 使用者執行</td></tr>
       <tr><td>node</td><td class="v">24-alpine</td><td>建置與執行前端</td><td>以 <code>node</code> 使用者執行</td></tr>
@@ -553,7 +630,7 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band" id="run">
+<section class="band alt" id="run">
 <div class="wrap">
   <h2>服務、port 與設定</h2>
   <div class="scroll"><table>
@@ -563,6 +640,7 @@ footer{font-size:14px;color:var(--muted)}
       <tr><td>api</td><td class="v">8080</td><td class="v">127.0.0.1:8081</td><td>只給除錯與 Swagger UI；容器之間用 <code>http://api:8080</code></td></tr>
       <tr><td>db</td><td class="v">3306</td><td class="v">127.0.0.1:3309</td><td>帳號 <code>scorm_app</code>，只有 DML 權限</td></tr>
       <tr><td>minio</td><td class="v">9000（S3）、9001（管理）</td><td class="v">127.0.0.1:9101</td><td>只開管理介面到本機；S3 只給容器內用</td></tr>
+      <tr><td>keycloak</td><td class="v">8080</td><td class="v">127.0.0.1:8180</td><td>只有 <code>--profile keycloak</code>；token 的 iss 是 http://localhost:8180/realms/scorm，容器內用 http://keycloak:8080 連</td></tr>
     </tbody>
   </table></div>
   <h3>環境變數</h3>
@@ -578,12 +656,19 @@ footer{font-size:14px;color:var(--muted)}
       <tr><td><code>UPLOAD_MAX_SIZE</code></td><td>api</td><td>上傳上限，預設 2GB；ingress 的上限要配合</td></tr>
       <tr><td><code>API_DOCS_ENABLED</code></td><td>api</td><td>設 false 關掉 <code>/swagger-ui.html</code> 與 <code>/v3/api-docs</code></td></tr>
       <tr><td><code>API_URL</code></td><td>web</td><td>build 時寫進 rewrites，執行時給 Server Components 與 route handler；兩個都要給</td></tr>
+      <tr><td><code>AUTH_ENABLED</code></td><td>web、api</td><td class="warn">登入開關，預設 false；兩邊要一樣（compose 用同一個變數）</td></tr>
+      <tr><td><code>AUTH_ISSUER</code>、<code>AUTH_ISSUER_INTERNAL_URL</code></td><td>web、api</td><td>issuer 要跟 token 的 iss 完全一樣；internal 只有本機 docker 需要，公司環境留空</td></tr>
+      <tr><td><code>AUTH_CLIENT_ID</code>、<code>AUTH_CLIENT_SECRET</code>、<code>AUTH_SCOPE</code></td><td>web</td><td>Keycloak 的 client；secret 留空就當 public client</td></tr>
+      <tr><td><code>AUTH_SESSION_SECRET</code></td><td>web</td><td class="warn">加密 session cookie，至少 32 字元，每台 Next.js 同一把</td></tr>
+      <tr><td><code>APP_URL</code></td><td>web</td><td>網站對外的網址；redirect URI 是 APP_URL/auth/callback，https 時 cookie 加 Secure</td></tr>
+      <tr><td><code>AUTH_AUDIENCE</code>、<code>AUTH_LEARNER_CLAIM</code>、<code>AUTH_ADMINS</code></td><td>api</td><td>檢查 aud；學員代號的 claim（預設 preferred_username）；可以上傳、刪除課程的人</td></tr>
+      <tr><td><code>KEYCLOAK_ADMIN_PASSWORD</code></td><td>keycloak</td><td>本機 Keycloak 管理介面（admin）的密碼</td></tr>
     </tbody>
   </table></div>
 </div>
 </section>
 
-<section class="band alt" id="code">
+<section class="band" id="code">
 <div class="wrap">
   <h2>程式碼地圖</h2>
   <div class="cols">
@@ -600,7 +685,8 @@ footer{font-size:14px;color:var(--muted)}
           <tr><td><code>scorm/PackageStorage</code></td><td>MinIO 的 key、Content-Type、刪除</td></tr>
           <tr><td><code>scorm/SafePath</code>、<code>Views</code></td><td>路徑檢查；API 回傳的資料結構</td></tr>
           <tr><td><code>config/*</code></td><td>設定（<code>app.*</code>）、S3 用戶端、Swagger</td></tr>
-          <tr><td><code>web/Learner</code></td><td>目前學員（暫用 cookie）</td></tr>
+          <tr><td><code>web/Learner</code></td><td>目前學員（token 的 claim，或登入關閉時的 cookie）、管理權限</td></tr>
+          <tr><td><code>config/SecurityConfig</code></td><td>驗 access token；Keycloak 連不上回 503</td></tr>
           <tr><td><code>web/SameOriginFilter</code></td><td>擋跨站的寫入請求</td></tr>
           <tr><td><code>web/ApiException*</code></td><td>ProblemDetail 錯誤</td></tr>
         </tbody>
@@ -610,13 +696,17 @@ footer{font-size:14px;color:var(--muted)}
       <h3>前端 web/</h3>
       <div class="scroll"><table>
         <tbody>
-          <tr><td><code>next.config.ts</code></td><td>rewrites 白名單</td></tr>
+          <tr><td><code>next.config.ts</code></td><td>只剩 /scorm-content 的 rewrite</td></tr>
+          <tr><td><code>proxy.ts</code></td><td>頁面的登入檢查、換 token</td></tr>
+          <tr><td><code>lib/auth/*</code></td><td>OIDC 設定、session cookie（加密、切塊）</td></tr>
+          <tr><td><code>lib/backend.ts</code></td><td>伺服器端呼叫後端：加 token、轉送 API</td></tr>
+          <tr><td><code>app/auth/*</code></td><td>登入、callback、登出、錯誤頁</td></tr>
           <tr><td><code>app/play/[id]/Player.tsx</code></td><td>播放器：scorm-again、憑證更新、回存、結束畫面</td></tr>
-          <tr><td><code>app/api/packages/route.ts</code></td><td>列表與串流上傳的轉送</td></tr>
+          <tr><td><code>app/api/**/route.ts</code></td><td>瀏覽器呼叫的 API，全部經過這裡（上傳串流轉送）</td></tr>
           <tr><td><code>app/api/attempts/[attemptId]/play-token/route.ts</code></td><td>播放憑證 → HttpOnly cookie</td></tr>
           <tr><td><code>app/page.tsx</code>、<code>UploadForm.tsx</code>、<code>DeleteButton.tsx</code></td><td>課程列表、上傳、刪除</td></tr>
           <tr><td><code>app/actions.ts</code></td><td>切換學員（Server Action）</td></tr>
-          <tr><td><code>lib/api.ts</code></td><td>伺服器端呼叫後端；cookie 名稱</td></tr>
+          <tr><td><code>lib/api.ts</code></td><td>Server Component 讀資料；目前的使用者（getMe）</td></tr>
         </tbody>
       </table></div>
       <h3>其他</h3>
@@ -625,6 +715,7 @@ footer{font-size:14px;color:var(--muted)}
           <tr><td><code>db/schema.sql</code>、<code>grants.sql</code></td><td>資料表與權限</td></tr>
           <tr><td><code>samples/build.py</code>、<code>sco.js</code></td><td>產生測試用的 1.2 / 2004 套件</td></tr>
           <tr><td><code>scripts/mvn.sh</code></td><td>在 Docker 裡跑 Maven（不用裝 JDK）</td></tr>
+          <tr><td><code>keycloak/realm-scorm.json</code></td><td>本機測試 realm（client、測試帳號，只能本機用）</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -632,7 +723,7 @@ footer{font-size:14px;color:var(--muted)}
 </div>
 </section>
 
-<section class="band" id="dev">
+<section class="band alt" id="dev">
 <div class="wrap">
   <h2>開發與測試</h2>
   <div class="cols">
@@ -644,13 +735,14 @@ docker compose up -d --build api   # 只重建後端
 docker compose up -d --build web   # 只重建前端
 scripts/mvn.sh test             # 後端單元測試
 python3 -I samples/build.py     # 產生 samples/dist/*.zip
-docker compose down -v          # 清掉全部資料（改 schema 後）</pre>
+docker compose down -v          # 清掉全部資料（改 schema 後）
+docker compose --profile keycloak up -d --build   # 連本機 Keycloak 一起啟動（.env 設 AUTH_ENABLED=true）</pre>
     </div>
     <div>
       <h3>測試現況</h3>
       <ul>
-        <li>自動測試只有 15 個單元測試：manifest 解析 8 個、播放憑證 7 個。</li>
-        <li>上傳、播放、回存、存取控制都是手動驗證，紀錄在 README 的「已驗證」。</li>
+        <li>自動測試只有 20 個單元測試：manifest 解析 8 個、播放憑證 7 個、學員身分與管理權限 5 個。</li>
+        <li>上傳、播放、回存、存取控制、登入都是手動驗證，紀錄在 README 的「已驗證」。登入只用本機的 Keycloak 測過。</li>
         <li class="warn">沒有整合測試、E2E、CI。改上傳或播放流程後，要自己用兩個範例套件走一遍。</li>
         <li>試過的課程：自製的 1.2 / 2004 範例、Rustici 的 Golf Explained（1.2）。還沒試過 Storyline、iSpring、Captivate 產生的課程。</li>
         <li>API 文件：http://localhost:8081/swagger-ui.html（Try it out 可以直接用）。</li>
@@ -660,15 +752,15 @@ docker compose down -v          # 清掉全部資料（改 schema 後）</pre>
 </div>
 </section>
 
-<section class="band alt" id="notes">
+<section class="band" id="notes">
 <div class="wrap">
   <h2>完整注意事項</h2>
   <div class="cols">
     <div>
       <h3>Next.js</h3>
       <ul>
-        <li>呼叫後端有三條路：Server Components（<code>lib/api.ts</code>）、route handlers（<code>app/api/**</code>）、rewrites（瀏覽器）。<span class="warn">接 Keycloak 後 rewrites 帶不了 access token</span>，白名單裡的 API 可能要改成 route handler；<code>/scorm-content</code> 靠播放憑證，不受影響。</li>
-        <li>接 Keycloak 要換的地方：後端 <code>Learner.java</code>；前端 <code>lib/api.ts</code>、<code>app/api/packages/route.ts</code>、<code>app/api/attempts/[attemptId]/play-token/route.ts</code>。</li>
+        <li>呼叫後端都經過 <code>lib/backend.ts</code>：Server Component 用 <code>serverFetch</code>（不能寫 cookie，token 由 <code>proxy.ts</code> 先換好），route handler 用 <code>callBackend</code>（自己換 token、寫回 cookie）。新增瀏覽器要呼叫的 API，就加一個 route handler。</li>
+        <li><code>proxy.ts</code> 的 matcher 排除 <code>/api</code>、<code>/auth</code>、<code>/scorm-content</code>、<code>/_next</code>。新增不需要登入的頁面，要加進排除。</li>
         <li>cookie 不分 port：在 localhost:3000 選的學員，localhost:8081 的 Swagger 也會帶上。</li>
         <li>播放頁的即時狀態以單元 id 區分；改這裡時要確認切換單元後，舊單元的狀態不會套到新單元。</li>
         <li>切換學員用 Server Action 設 cookie，播放器以學員為 key 重新建立。</li>
@@ -682,9 +774,18 @@ docker compose down -v          # 清掉全部資料（改 schema 後）</pre>
         <li>不支援 2004 的 sequencing 與 <code>adl.nav.request</code>；單元照 manifest 的順序，由學員自己點。</li>
         <li>有些課程（例如 Rustici 範例）接續播放時用 <code>confirm()</code>，自動化瀏覽器測不到這一步。</li>
       </ul>
+      <h3>登入</h3>
+      <ul>
+        <li>兩種模式的學員代號不同：登入關閉時是 cookie 的值（例如 E001），開啟時是 token 的 claim（例如 e001）。<span class="warn">正式上線前先定好 <code>AUTH_LEARNER_CLAIM</code></span>，之後改 claim 等於換了一批學員代號，舊的進度接不上。</li>
+        <li>session cookie 存 access、refresh、ID token，加密後切成 <code>scorm_session.0</code>、<code>.1</code>…。token 的 claim 變多，塊數就變多。</li>
+        <li>Keycloak 的「Revoke Refresh Token」維持關：同一個人同時兩個請求換 token 時，後到的會失敗而要重新登入。</li>
+        <li>管理權限暫時用 <code>AUTH_ADMINS</code> 名單，名單空的時候登入的人都能上傳、刪除。</li>
+        <li>本機的瀏覽器用 localhost:8180、容器用 keycloak:8080 連 Keycloak，靠 <code>AUTH_ISSUER_INTERNAL_URL</code> 換網址；公司環境不用設。</li>
+        <li>登入開啟時，Swagger UI 要按 Authorize 貼 access token 才能 Try it out。</li>
+      </ul>
       <h3>部署</h3>
       <ul>
-        <li>ingress：<code>/scorm-content/</code> 可以直接導到後端；<code>/api/</code> 一定要經過 Next.js。</li>
+        <li>ingress：<code>/scorm-content/</code> 可以直接導到後端；<code>/api/</code>、<code>/auth/</code> 一定要經過 Next.js（token 在那裡加）。</li>
         <li>ingress 要帶 <code>X-Forwarded-Proto: https</code>，播放憑證的 cookie 才會加 <code>Secure</code>。上傳大小上限要配合 <code>UPLOAD_MAX_SIZE</code>。</li>
         <li>後端除了上傳中的暫存檔外沒有狀態，可以跑多台（同一把 <code>PLAY_TOKEN_SECRET</code>）。</li>
         <li>從舊版升級：舊版的課程檔案回應是 <code>max-age=3600</code>，升級後 1 小時內，瀏覽器可能直接用舊快取，不經過權限檢查。</li>
@@ -722,12 +823,12 @@ docker compose down -v          # 清掉全部資料（改 schema 後）</pre>
 </div>
 </section>
 
-<section class="band" id="todo">
+<section class="band alt" id="todo">
 <div class="wrap">
   <h2>還沒做</h2>
   <div class="cols">
     <ul>
-      <li>接 Keycloak；決定誰能上傳、刪除課程（Keycloak 不放角色，資料要從別的系統來）。</li>
+      <li>接公司的 Keycloak 實測（目前只用本機的 Keycloak 26.8.1 驗證過）；管理權限改從人員資料判斷，取代 <code>AUTH_ADMINS</code> 名單（Keycloak 不放角色）。</li>
       <li>課程對象（誰能上這門課）：加在 <code>AttemptService.playToken</code>。</li>
       <li>重新學習與歷次紀錄；刪除課程改成封存；課程版本更新時保留舊紀錄。</li>
     </ul>

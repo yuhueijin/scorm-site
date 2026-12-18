@@ -22,6 +22,7 @@ import com.example.scormsite.config.OpenApiConfig;
 import com.example.scormsite.scorm.AttemptService.CommitResult;
 import com.example.scormsite.scorm.AttemptService.Launch;
 import com.example.scormsite.scorm.AttemptService.PlayToken;
+import com.example.scormsite.scorm.Views.Me;
 import com.example.scormsite.scorm.Views.PackageDetail;
 import com.example.scormsite.scorm.Views.PackageSummary;
 import com.example.scormsite.web.ApiException;
@@ -38,6 +39,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * <pre>
+ * GET    /api/me                            目前的使用者（學員代號、名稱、能不能管理課程）
  * GET    /api/packages                      課程列表（含目前學員的進度）
  * POST   /api/packages                      上傳 SCORM zip（multipart：file，title 可省略）
  * GET    /api/packages/{id}                 課程內容與每個 SCO 的進度
@@ -46,6 +48,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * POST   /api/attempts/{attemptId}/play-token  取得播放憑證（讀課程檔案用，Next.js 設成 cookie）
  * POST   /api/attempts/{attemptId}/commit   進度回存（scorm-again 送來的 {seq, kind, cmi}）
  * </pre>
+ * 登入開啟（AUTH_ENABLED=true）時，都要帶 Authorization: Bearer &lt;access token&gt;（見 SecurityConfig）。
  * 說明文件在 /swagger-ui.html。
  */
 @RestController
@@ -54,18 +57,31 @@ class ScormApiController {
     private final PackageService packages;
     private final AttemptService attempts;
     private final AppProperties props;
+    private final Learner learner;
 
-    ScormApiController(PackageService packages, AttemptService attempts, AppProperties props) {
+    ScormApiController(PackageService packages, AttemptService attempts, AppProperties props, Learner learner) {
         this.packages = packages;
         this.attempts = attempts;
         this.props = props;
+        this.learner = learner;
+    }
+
+    @Tag(name = OpenApiConfig.TAG_USER)
+    @Operation(summary = "目前的使用者", description = """
+            登入開啟時從 access token 取學員代號（`AUTH_LEARNER_CLAIM`）與名稱（`name`）；\
+            登入關閉時是 cookie `learner` 指定的學員。`canManage` 表示能不能上傳、刪除課程（`AUTH_ADMINS`）。""")
+    @ApiResponse(responseCode = "200", description = "目前的使用者")
+    @GetMapping("/api/me")
+    Me me(HttpServletRequest req) {
+        String id = learner.current(req);
+        return new Me(id, learner.displayName(req), learner.canManage(id), learner.authEnabled());
     }
 
     @Tag(name = OpenApiConfig.TAG_PACKAGES)
     @Operation(summary = "課程列表", description = "所有上傳完成的課程，新的在前，含目前學員在每門課開始過、完成的單元數。")
     @GetMapping("/api/packages")
     List<PackageSummary> list(HttpServletRequest req) {
-        return packages.list(Learner.current(req));
+        return packages.list(learner.current(req));
     }
 
     @Tag(name = OpenApiConfig.TAG_PACKAGES)
@@ -76,7 +92,7 @@ class ScormApiController {
             回應的 `Location` 標頭是新課程的網址。""")
     @ApiResponse(responseCode = "201", description = "上傳完成")
     @ApiResponse(responseCode = "400", description = "沒有收到檔案")
-    @ApiResponse(responseCode = "403", description = "跨站請求")
+    @ApiResponse(responseCode = "403", description = "沒有管理課程的權限，或跨站請求")
     @ApiResponse(responseCode = "413", description = "超過上傳大小上限（預設 2 GB，`UPLOAD_MAX_SIZE`）")
     @ApiResponse(responseCode = "422", description = """
             不是有效的 SCORM 套件：不是 zip、沒有或有好幾個 `imsmanifest.xml`、判斷不出版本、進入頁不在 zip 裡、\
@@ -87,7 +103,8 @@ class ScormApiController {
             @Parameter(description = "課程名稱；省略就用 manifest 裡的名稱")
             @RequestParam(name = "title", required = false) String title,
             HttpServletRequest req) throws IOException {
-        PackageDetail created = packages.upload(file, title, Learner.current(req));
+        learner.requireManage(req);
+        PackageDetail created = packages.upload(file, title, learner.current(req));
         return ResponseEntity.created(URI.create("/api/packages/" + created.id())).body(created);
     }
 
@@ -97,16 +114,17 @@ class ScormApiController {
     @ApiResponse(responseCode = "404", description = "找不到課程")
     @GetMapping("/api/packages/{id}")
     PackageDetail get(@Parameter(description = "課程 id") @PathVariable long id, HttpServletRequest req) {
-        return packages.detail(id, Learner.current(req));
+        return packages.detail(id, learner.current(req));
     }
 
     @Tag(name = OpenApiConfig.TAG_PACKAGES)
     @Operation(summary = "刪除課程", description = "連同 MinIO 裡的檔案與所有學員的學習紀錄一起刪掉，無法復原。")
     @ApiResponse(responseCode = "204", description = "已刪除")
-    @ApiResponse(responseCode = "403", description = "跨站請求")
+    @ApiResponse(responseCode = "403", description = "沒有管理課程的權限，或跨站請求")
     @ApiResponse(responseCode = "404", description = "找不到課程")
     @DeleteMapping("/api/packages/{id}")
-    ResponseEntity<Void> delete(@Parameter(description = "課程 id") @PathVariable long id) {
+    ResponseEntity<Void> delete(@Parameter(description = "課程 id") @PathVariable long id, HttpServletRequest req) {
+        learner.requireManage(req);
         packages.delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -123,7 +141,7 @@ class ScormApiController {
     @GetMapping("/api/scos/{scoId}/attempt")
     ResponseEntity<Launch> open(@Parameter(description = "單元（SCO）id") @PathVariable long scoId,
             HttpServletRequest req) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(attempts.open(scoId, Learner.current(req)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(attempts.open(scoId, learner.current(req)));
     }
 
     @Tag(name = OpenApiConfig.TAG_LEARNING)
@@ -141,7 +159,7 @@ class ScormApiController {
             @Parameter(description = "學習紀錄 id（開始學習時拿到的 `attemptId`）") @PathVariable long attemptId,
             HttpServletRequest req) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(attempts.playToken(attemptId, Learner.current(req)));
+                .body(attempts.playToken(attemptId, learner.current(req)));
     }
 
     /** 平常是 scorm-again 的同步 XHR（application/json）；課程呼叫 Terminate 或關頁時是 sendBeacon（text/plain）。 */
@@ -171,7 +189,7 @@ class ScormApiController {
         if (body.length > props.maxCommitBytes()) {
             throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "進度資料超過 " + props.maxCommitBytes() + " bytes");
         }
-        return attempts.commit(attemptId, Learner.current(req), body);
+        return attempts.commit(attemptId, learner.current(req), body);
     }
 
     /** 進度回存的 body，只給文件用；實際是讀原始 bytes 再解析，text/plain 的 sendBeacon 才收得到。 */

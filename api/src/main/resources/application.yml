@@ -61,6 +61,14 @@ app:
     # 播放憑證（讀課程檔案用）的 HMAC 金鑰，至少 32 個字元；多台後端要用同一把
     token-secret: ${PLAY_TOKEN_SECRET}
     token-ttl: 30m                       # 播放頁每 5 分鐘更新一次
+  auth:
+    # 登入（OIDC）。false：不驗證，學員身分用 cookie「learner」切換（測試階段用）。前後端的 AUTH_ENABLED 要一致
+    enabled: ${AUTH_ENABLED:false}
+    issuer: ${AUTH_ISSUER:}                         # 例如 https://sso.example.com/realms/xxx，要跟 token 的 iss 完全一樣
+    issuer-internal-url: ${AUTH_ISSUER_INTERNAL_URL:}  # 只有本機 docker 需要：容器內連 Keycloak 的位址
+    audience: ${AUTH_AUDIENCE:}                     # 有設就檢查 token 的 aud
+    learner-claim: ${AUTH_LEARNER_CLAIM:preferred_username}  # 學員代號在 token 的哪個 claim
+    admins: ${AUTH_ADMINS:}                         # 可以上傳、刪除課程的學員代號，逗號分隔；空的就是登入的人都可以
 
 logging:
   level:

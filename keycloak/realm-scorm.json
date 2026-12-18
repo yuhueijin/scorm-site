@@ -1,0 +1,84 @@
+{
+  "realm": "scorm",
+  "displayName": "SCORM 網站（本機測試）",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "zh-TW",
+    "en"
+  ],
+  "defaultLocale": "zh-TW",
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "scorm-site",
+      "name": "SCORM 網站",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "local-dev-client-secret-not-for-production",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/auth/logged-out"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience scorm-site",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "scorm-site",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "e001",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "測試學員",
+      "lastName": "E001",
+      "email": "e001@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e001-local-test",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "e002",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "測試學員",
+      "lastName": "E002",
+      "email": "e002@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e002-local-test",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

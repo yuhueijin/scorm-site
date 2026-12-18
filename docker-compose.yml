@@ -7,6 +7,10 @@
 #   http://localhost:9101   MinIO 管理介面（帳密在 .env）
 #   127.0.0.1:3309          MariaDB（帳號 scorm_app，只有 DML 權限）
 #   http://localhost:8081   後端（只給除錯；瀏覽器平常不直接連）
+#
+# 登入（OIDC）預設關閉。要用本機的 Keycloak 測登入：.env 設 AUTH_ENABLED=true，再
+#   docker compose --profile keycloak up -d --build
+#   http://localhost:8180   Keycloak（測試帳號見 keycloak/README.md）
 name: scorm-site
 
 services:
@@ -53,6 +57,13 @@ services:
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       S3_BUCKET: scorm
       PLAY_TOKEN_SECRET: ${PLAY_TOKEN_SECRET:?在 .env 設定}
+      # 登入（OIDC）：前後端的 AUTH_ENABLED 用同一個變數，一定一致
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      AUTH_ISSUER: ${AUTH_ISSUER:-}
+      AUTH_ISSUER_INTERNAL_URL: ${AUTH_ISSUER_INTERNAL_URL:-}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-}
+      AUTH_LEARNER_CLAIM: ${AUTH_LEARNER_CLAIM:-preferred_username}
+      AUTH_ADMINS: ${AUTH_ADMINS:-}
     ports: ["127.0.0.1:8081:8080"]
     depends_on:
       db: { condition: service_healthy }
@@ -67,9 +78,33 @@ services:
         API_URL: http://api:8080
     environment:
       API_URL: http://api:8080
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      AUTH_ISSUER: ${AUTH_ISSUER:-}
+      AUTH_ISSUER_INTERNAL_URL: ${AUTH_ISSUER_INTERNAL_URL:-}
+      AUTH_CLIENT_ID: ${AUTH_CLIENT_ID:-}
+      AUTH_CLIENT_SECRET: ${AUTH_CLIENT_SECRET:-}
+      AUTH_SCOPE: ${AUTH_SCOPE:-}
+      AUTH_SESSION_SECRET: ${AUTH_SESSION_SECRET:-}
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [api]
     mem_limit: 512m
+
+  # 本機測試用的 Keycloak（OIDC）。只有加 --profile keycloak 才會啟動；接公司的 Keycloak 時用不到。
+  # 瀏覽器用 http://localhost:8180 連，token 的 iss 也是這個網址；容器裡的網站與後端用 http://keycloak:8080 連
+  # （AUTH_ISSUER_INTERNAL_URL）。資料不掛 volume，重建容器就重新匯入 keycloak/realm-scorm.json。
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    profiles: [keycloak]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+    volumes:
+      - ./keycloak/realm-scorm.json:/opt/keycloak/data/import/realm-scorm.json:ro
+    ports: ["127.0.0.1:8180:8080"]
+    mem_limit: 768m
 
 volumes:
   db-data:

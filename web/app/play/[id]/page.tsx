@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { currentLearner, getPackage } from "@/lib/api";
+import { notFound, redirect } from "next/navigation";
+import { getMe, getPackage } from "@/lib/api";
 import Player from "./Player";
 
 type Props = { params: Promise<{ id: string }> };
@@ -12,8 +12,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PlayPage({ params }: Props) {
   const { id } = await params;
-  const [pkg, learner] = await Promise.all([getPackage(id), currentLearner()]);
+  const [pkg, me] = await Promise.all([getPackage(id), getMe()]);
+  if (!me) redirect(`/auth/login?returnTo=${encodeURIComponent(`/play/${id}`)}`);
   if (!pkg) notFound();
-  // 切換學員時整個播放器重新建立，不會沿用上一個人的 SCORM API
-  return <Player key={learner} pkg={pkg} learner={learner} />;
+  // 換人時整個播放器重新建立，不會沿用上一個人的 SCORM API
+  return <Player key={me.learnerId} pkg={pkg} learner={me.name} />;
 }

@@ -1,26 +1,38 @@
-// 伺服器端（Server Component、Server Action）呼叫後端用。瀏覽器端的呼叫走 next.config.ts 的 rewrites。
-import { cookies } from "next/headers";
-import type { PackageDetail, PackageSummary } from "./types";
+// Server Component 讀後端資料用。
+import { cache } from "react";
+import { authEnabled } from "./auth/config";
+import { serverFetch } from "./backend";
+import type { Me, PackageDetail, PackageSummary } from "./types";
 
-export const API_URL = process.env.API_URL ?? "http://localhost:8081";
-
-export const LEARNER_COOKIE = "learner";
 /** 播放憑證的 cookie 名稱；後端 PlayTokens.COOKIE 讀的就是它。 */
 export const PLAY_COOKIE = "scorm_play";
-export const DEFAULT_LEARNER = "demo";
-export const LEARNER_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/;
 
-export async function currentLearner(): Promise<string> {
-  const value = (await cookies()).get(LEARNER_COOKIE)?.value;
-  return value && LEARNER_PATTERN.test(value) ? value : DEFAULT_LEARNER;
-}
+/**
+ * 目前的使用者。沒登入回 null（頁面由 proxy.ts 先導去登入，通常不會遇到）。
+ * 同一次請求裡只問後端一次。
+ */
+export const getMe = cache(async (): Promise<Me | null> => {
+  const res = await serverFetch("/api/me");
+  if (!res) return null;
+  if (res.status === 401) {
+    if (!authEnabled()) {
+      throw new Error("後端開啟了登入驗證，網站沒有：前後端的 AUTH_ENABLED 要設成一樣");
+    }
+    return null;
+  }
+  if (!res.ok) throw new Error(`讀取使用者失敗（HTTP ${res.status}）`);
+  const me: Me = await res.json();
+  if (me.authEnabled !== authEnabled()) {
+    // 網站開了、後端沒開：後端會相信 cookie 裡的學員代號，誰都能冒用別人，不能繼續
+    throw new Error("網站與後端的登入設定不一致：前後端的 AUTH_ENABLED 要設成一樣");
+  }
+  return me;
+});
 
 async function backend(path: string): Promise<Response> {
-  const learner = await currentLearner();
-  return fetch(API_URL + path, {
-    cache: "no-store",
-    headers: { cookie: `${LEARNER_COOKIE}=${learner}` },
-  });
+  const res = await serverFetch(path);
+  if (!res) throw new Error("登入已過期，請重新整理頁面");
+  return res;
 }
 
 export async function listPackages(): Promise<PackageSummary[]> {

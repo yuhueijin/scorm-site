@@ -12,6 +12,14 @@ public final class Views {
     private Views() {
     }
 
+    @Schema(description = "目前的使用者")
+    public record Me(
+            @Schema(description = "學員代號，學習紀錄用它區分人", example = "E001") String learnerId,
+            @Schema(description = "顯示用的名稱", example = "王小明") String name,
+            @Schema(description = "能不能上傳、刪除課程") boolean canManage,
+            @Schema(description = "後端有沒有開啟登入驗證（AUTH_ENABLED）；前後端要一致") boolean authEnabled) {
+    }
+
     /** 課程列表的一筆；startedCount / completedCount 是目前學員在這個套件裡開始過、完成的 SCO 數。 */
     @Schema(description = "課程列表的一筆")
     public record PackageSummary(

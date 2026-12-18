@@ -1,27 +1,31 @@
 import Link from "next/link";
-import { currentLearner, listPackages } from "@/lib/api";
+import { redirect } from "next/navigation";
+import { getMe, listPackages } from "@/lib/api";
 import { formatBytes, formatDate } from "@/lib/format";
 import type { PackageSummary } from "@/lib/types";
 import UploadForm from "./UploadForm";
 import DeleteButton from "./DeleteButton";
 
 export default async function HomePage() {
-  const [packages, learner] = await Promise.all([listPackages(), currentLearner()]);
+  const [packages, me] = await Promise.all([listPackages(), getMe()]);
+  if (!me) redirect("/auth/login");
   return (
     <main className="container">
-      <section className="panel">
-        <h1>上傳 SCORM 課程</h1>
-        <p className="muted">支援 SCORM 1.2 與 2004 的 zip 套件。上傳後檔案會解開放進 MinIO，馬上可以播放。</p>
-        <UploadForm />
-      </section>
+      {me.canManage && (
+        <section className="panel">
+          <h1>上傳 SCORM 課程</h1>
+          <p className="muted">支援 SCORM 1.2 與 2004 的 zip 套件。上傳後檔案會解開放進 MinIO，馬上可以播放。</p>
+          <UploadForm />
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-head">
           <h2>課程（{packages.length}）</h2>
-          <span className="muted">進度顯示的是學員 {learner}</span>
+          <span className="muted">進度顯示的是 {me.name}</span>
         </div>
         {packages.length === 0 ? (
-          <p className="empty">還沒有課程，先上傳一個 SCORM zip。</p>
+          <p className="empty">{me.canManage ? "還沒有課程，先上傳一個 SCORM zip。" : "還沒有課程。"}</p>
         ) : (
           <div className="table-wrap">
             <table className="course-table">
@@ -59,7 +63,7 @@ export default async function HomePage() {
                       <Link href={`/play/${p.id}`} className="btn btn-primary btn-small">
                         播放
                       </Link>
-                      <DeleteButton id={p.id} title={p.title} />
+                      {me.canManage && <DeleteButton id={p.id} title={p.title} />}
                     </td>
                   </tr>
                 ))}
